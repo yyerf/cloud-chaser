@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../services/weather_service.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
+import 'calendar_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -78,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
           index: _currentIndex,
           children: [
             _buildHomeView(),
-            _buildCalendarView(),
+            CalendarScreen(user: widget.user),
             _buildSearchView(),
             _buildProfileView(),
           ],
@@ -309,12 +310,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildCalendarView() {
-    return const Center(
-      child: Text('Full Calendar View', style: TextStyle(fontSize: 18)),
     );
   }
 

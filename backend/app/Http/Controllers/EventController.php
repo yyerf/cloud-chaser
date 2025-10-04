@@ -239,4 +239,37 @@ class EventController extends Controller
             'message' => 'Event deleted successfully',
         ]);
     }
+
+    /**
+     * Join an event as a participant
+     */
+    public function join(Request $request, string $uuid)
+    {
+        $event = Event::where('uuid', $uuid)->firstOrFail();
+        $user = $request->user();
+
+        // Check if already a participant
+        $existingParticipant = $event->participants()->where('user_id', $user->id)->first();
+
+        if ($existingParticipant) {
+            return response()->json([
+                'message' => 'You are already a participant of this event',
+            ], 400);
+        }
+
+        // Add user as participant
+        $event->participants()->attach($user->id, [
+            'status' => 'accepted',
+            'joined_at' => now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Successfully joined the event',
+            'data' => [
+                'event_uuid' => $event->uuid,
+                'event_title' => $event->title,
+                'joined_at' => now(),
+            ],
+        ]);
+    }
 }

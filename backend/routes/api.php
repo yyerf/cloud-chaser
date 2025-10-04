@@ -45,6 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events', [EventController::class, 'store'])->middleware('audit');
     Route::put('/events/{uuid}', [EventController::class, 'update'])->middleware('audit');
     Route::delete('/events/{uuid}', [EventController::class, 'destroy'])->middleware('audit');
+    Route::post('/events/{uuid}/join', [EventController::class, 'join'])->middleware('audit');
 
     // Date Proposal routes
     Route::prefix('events/{eventUuid}/date-proposals')->group(function () {
