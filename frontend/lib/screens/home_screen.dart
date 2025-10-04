@@ -4,6 +4,7 @@ import '../services/weather_service.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
 import 'calendar_screen.dart';
+import 'map_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -80,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _buildHomeView(),
             CalendarScreen(user: widget.user),
-            _buildSearchView(),
+            MapScreen(user: widget.user),
             _buildProfileView(),
           ],
         ),
@@ -313,11 +314,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSearchView() {
-    return const Center(
-      child: Text('Search', style: TextStyle(fontSize: 18)),
-    );
-  }
 
   Future<void> _handleLogout() async {
     try {
@@ -407,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _buildNavItem(Icons.home, 0),
             _buildNavItem(Icons.calendar_month, 1),
-            _buildNavItem(Icons.search, 2),
+            _buildNavItem(Icons.map, 2),
             _buildNavItem(Icons.person, 3),
           ],
         ),

@@ -406,7 +406,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ElevatedButton(
               onPressed: () async {
                 if (titleController.text.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
                     const SnackBar(
                       content: Text('Please enter a title'),
                       backgroundColor: Colors.red,
@@ -427,8 +427,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     startTime: startTime,
                     endTime: endTime,
                   );
+
+                  Navigator.pop(dialogContext);
                   if (mounted) {
-                    Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Event created successfully!'),
@@ -438,14 +439,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     _loadEvents();
                   }
                 } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Failed to create event: ${e.toString()}'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed: ${e.toString().replaceAll('Exception: ', '')}'),
+                      backgroundColor: Colors.red,
+                      duration: const Duration(seconds: 5),
+                    ),
+                  );
                 }
               },
               style: ElevatedButton.styleFrom(

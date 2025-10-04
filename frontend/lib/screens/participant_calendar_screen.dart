@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/weather_service.dart';
+import 'map_screen.dart';
 
 class ParticipantCalendarScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -63,22 +64,30 @@ class _ParticipantCalendarScreenState extends State<ParticipantCalendarScreen> {
       body: SafeArea(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : Column(
+            : IndexedStack(
+                index: _currentNavIndex,
                 children: [
-                  _buildHeader(),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          _buildTodayWeather(),
-                          const SizedBox(height: 16),
-                          _buildWeekCalendar(),
-                          const SizedBox(height: 24),
-                          _buildUpcomingEvents(),
-                        ],
+                  Column(
+                    children: [
+                      _buildHeader(),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              _buildTodayWeather(),
+                              const SizedBox(height: 16),
+                              _buildWeekCalendar(),
+                              const SizedBox(height: 24),
+                              _buildUpcomingEvents(),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
+                  const Center(child: Text('Calendar')),
+                  MapScreen(user: widget.user),
+                  const Center(child: Text('Profile')),
                 ],
               ),
       ),
@@ -305,7 +314,7 @@ class _ParticipantCalendarScreenState extends State<ParticipantCalendarScreen> {
           children: [
             _buildNavItem(Icons.home, 0),
             _buildNavItem(Icons.calendar_month, 1),
-            _buildNavItem(Icons.search, 2),
+            _buildNavItem(Icons.map, 2),
             _buildNavItem(Icons.person, 3),
           ],
         ),

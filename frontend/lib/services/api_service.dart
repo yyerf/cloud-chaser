@@ -56,6 +56,18 @@ class ApiService {
       throw Exception('Session expired. Please login again.');
     }
 
+    if (response.statusCode == 422) {
+      final errors = jsonDecode(response.body);
+      final errorMessage = errors['message'] ?? 'Validation failed';
+      throw Exception(errorMessage);
+    }
+
+    if (response.statusCode >= 400 && response.statusCode < 500) {
+      final errors = jsonDecode(response.body);
+      final errorMessage = errors['message'] ?? 'Request failed';
+      throw Exception(errorMessage);
+    }
+
     if (response.statusCode >= 500) {
       throw Exception('Server error. Please try again later.');
     }

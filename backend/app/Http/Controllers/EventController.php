@@ -67,6 +67,9 @@ class EventController extends Controller
             'location.lat' => ['required', 'numeric', 'between:-90,90'],
             'location.lng' => ['required', 'numeric', 'between:-180,180'],
             'location.name' => ['required', 'string', 'max:255'],
+            'final_date' => ['nullable', 'date'],
+            'final_start_time' => ['nullable', 'date_format:H:i'],
+            'final_end_time' => ['nullable', 'date_format:H:i'],
         ]);
 
         $event = Event::create([
@@ -79,6 +82,9 @@ class EventController extends Controller
             'location_lng' => $validated['location']['lng'],
             'location_name' => $validated['location']['name'],
             'status' => 'draft',
+            'final_date' => $validated['final_date'] ?? null,
+            'final_start_time' => $validated['final_start_time'] ?? null,
+            'final_end_time' => $validated['final_end_time'] ?? null,
         ]);
 
         return response()->json([

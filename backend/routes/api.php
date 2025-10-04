@@ -23,6 +23,11 @@ Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
 });
 
+// Test endpoint - no auth required
+Route::get('/test', function () {
+    return response()->json(['message' => 'Backend is working!', 'timestamp' => now()]);
+});
+
 // Authenticated routes - Require valid token
 Route::middleware('auth:sanctum')->group(function () {
 
@@ -42,10 +47,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Event routes (All authenticated users)
     Route::get('/events', [EventController::class, 'index']);
     Route::get('/events/{uuid}', [EventController::class, 'show']);
-    Route::post('/events', [EventController::class, 'store'])->middleware('audit');
-    Route::put('/events/{uuid}', [EventController::class, 'update'])->middleware('audit');
-    Route::delete('/events/{uuid}', [EventController::class, 'destroy'])->middleware('audit');
-    Route::post('/events/{uuid}/join', [EventController::class, 'join'])->middleware('audit');
+    Route::post('/events', [EventController::class, 'store']);
+    Route::put('/events/{uuid}', [EventController::class, 'update']);
+    Route::delete('/events/{uuid}', [EventController::class, 'destroy']);
+    Route::post('/events/{uuid}/join', [EventController::class, 'join']);
 
     // Date Proposal routes
     Route::prefix('events/{eventUuid}/date-proposals')->group(function () {

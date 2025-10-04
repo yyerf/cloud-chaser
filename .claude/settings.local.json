@@ -15,7 +15,11 @@
       "Bash(timeout:*)",
       "Bash(curl:*)",
       "Bash(flutter pub:*)",
-      "Bash(flutter analyze:*)"
+      "Bash(flutter analyze:*)",
+      "Bash(find:*)",
+      "Bash(cat:*)",
+      "Bash(taskkill:*)",
+      "Bash(flutter clean:*)"
     ],
     "deny": [],
     "ask": []
