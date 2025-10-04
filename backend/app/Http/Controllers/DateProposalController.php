@@ -17,11 +17,11 @@ class DateProposalController extends Controller
         $event = Event::where('uuid', $eventUuid)->firstOrFail();
         $user = $request->user();
 
-        // Check if user has access (organizer or participant)
-        $isOrganizer = $event->organizer_id === $user->id;
+        // Check if user has access (creator or participant)
+        $isCreator = $event->creator_id === $user->id;
         $isParticipant = $event->participants->contains('user_id', $user->id);
 
-        if (!$isOrganizer && !$isParticipant) {
+        if (!$isCreator && !$isParticipant) {
             return response()->json([
                 'message' => 'You do not have access to this event',
             ], 403);
@@ -59,16 +59,16 @@ class DateProposalController extends Controller
     }
 
     /**
-     * Create a new date proposal (organizer only)
+     * Create a new date proposal (event creator only)
      */
     public function store(Request $request, string $eventUuid)
     {
         $event = Event::where('uuid', $eventUuid)->firstOrFail();
 
-        // Check if user is the organizer
-        if ($event->organizer_id !== $request->user()->id) {
+        // Check if user is the event creator
+        if ($event->creator_id !== $request->user()->id) {
             return response()->json([
-                'message' => 'Only the organizer can create date proposals',
+                'message' => 'Only the event creator can create date proposals',
             ], 403);
         }
 
@@ -121,10 +121,10 @@ class DateProposalController extends Controller
         $user = $request->user();
 
         // Check if user has access to the event
-        $isOrganizer = $proposal->event->organizer_id === $user->id;
+        $isCreator = $proposal->event->creator_id === $user->id;
         $isParticipant = $proposal->event->participants->contains('user_id', $user->id);
 
-        if (!$isOrganizer && !$isParticipant) {
+        if (!$isCreator && !$isParticipant) {
             return response()->json([
                 'message' => 'You do not have access to vote on this proposal',
             ], 403);
@@ -156,7 +156,7 @@ class DateProposalController extends Controller
     }
 
     /**
-     * Delete a date proposal (organizer only)
+     * Delete a date proposal (event creator only)
      */
     public function destroy(Request $request, string $eventUuid, int $proposalId)
     {
@@ -165,10 +165,10 @@ class DateProposalController extends Controller
             ->where('event_id', $event->id)
             ->firstOrFail();
 
-        // Check if user is the organizer
-        if ($event->organizer_id !== $request->user()->id) {
+        // Check if user is the event creator
+        if ($event->creator_id !== $request->user()->id) {
             return response()->json([
-                'message' => 'Only the organizer can delete date proposals',
+                'message' => 'Only the event creator can delete date proposals',
             ], 403);
         }
 

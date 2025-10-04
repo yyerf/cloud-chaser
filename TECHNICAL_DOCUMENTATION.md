@@ -23,42 +23,46 @@
 
 ### Role Definitions
 
-#### Organizer
+#### User (All Authenticated Users)
 **Permissions:**
-- Create, edit, delete events
-- Invite participants
-- Access probabilistic forecasts
-- View all participant comfort profiles
-- Use Smart Date Optimizer
+- Create, edit, delete their own events (as event creator)
+- Join and participate in events
+- Invite participants to events they created
+- Access probabilistic forecasts for their events
+- View participant comfort profiles for their events
+- Use Smart Date Optimizer for their events
 - Access Location Intelligence Comparison
-- View Dynamic Risk Scoring
-- Manage event settings
-- Export event data
-- Access post-event analytics
-
-**Cannot:**
-- Modify system settings
-- Access IT Admin logs
-- Manage API keys
-- View other organizers' private events
-
-#### Participant
-**Permissions:**
-- View event details (invited events only)
-- Vote on event dates
+- View Dynamic Risk Scoring for their events
+- Vote on event dates they're participating in
 - Create/update personal comfort profile
 - View personalized recommendations
 - Submit post-event feedback
 - Leave events
 - Update notification preferences
+- Manage settings for events they created
+- Export data for their events
+
+**Event Creator Permissions:**
+When a user creates an event, they become the event creator and gain full control over that specific event:
+- Edit event details
+- Propose and delete date proposals
+- View all participant profiles for that event
+- Access analytics for that event
+- Cancel or finalize the event
+
+**Event Participant Permissions:**
+When a user joins an event, they can:
+- View event details
+- Vote on proposed dates
+- Submit feedback
+- Leave the event
 
 **Cannot:**
-- Create events
-- Edit event details
-- Access probabilistic forecasts
-- View other participants' profiles
-- Delete events
-- Export data
+- Modify system settings
+- Access IT Admin logs
+- Manage API keys
+- Edit or delete other users' events
+- View other users' private data
 
 #### IT Admin
 **Permissions:**
@@ -91,7 +95,6 @@ CREATE TABLE users (
     email VARCHAR(255) UNIQUE NOT NULL,
     email_verified_at TIMESTAMP NULL,
     password VARCHAR(255) NOT NULL,
-    role ENUM('organizer', 'participant', 'it_admin') DEFAULT 'participant',
     is_active BOOLEAN DEFAULT TRUE,
     last_login_at TIMESTAMP NULL,
     created_at TIMESTAMP NULL,
@@ -99,18 +102,18 @@ CREATE TABLE users (
     deleted_at TIMESTAMP NULL,
 
     INDEX idx_email (email),
-    INDEX idx_role (role),
     INDEX idx_uuid (uuid)
 );
 ```
-**Access:** All roles (self), IT Admin (all)
+**Access:** User (self), IT Admin (all)
+**Note:** Role column removed - all authenticated users have the same base permissions
 
 #### events
 ```sql
 CREATE TABLE events (
     id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     uuid CHAR(36) UNIQUE NOT NULL,
-    organizer_id BIGINT UNSIGNED NOT NULL,
+    creator_id BIGINT UNSIGNED NOT NULL,
     title VARCHAR(255) NOT NULL,
     description TEXT NULL,
     activity_type VARCHAR(100) NOT NULL,
@@ -125,13 +128,14 @@ CREATE TABLE events (
     updated_at TIMESTAMP NULL,
     deleted_at TIMESTAMP NULL,
 
-    FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_organizer (organizer_id),
+    FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_creator (creator_id),
     INDEX idx_status (status),
     INDEX idx_location (location_lat, location_lng)
 );
 ```
-**Access:** Organizer (own events), Participant (invited events), IT Admin (all)
+**Access:** Event Creator (full access to their events), Participants (view/vote on events they joined), IT Admin (all)
+**Note:** `organizer_id` renamed to `creator_id` - any user can create events
 
 #### event_participants
 ```sql
@@ -151,7 +155,7 @@ CREATE TABLE event_participants (
     INDEX idx_status (status)
 );
 ```
-**Access:** Organizer (event participants), Participant (self), IT Admin (all)
+**Access:** Event Creator (view all participants of their events), Participant (self), IT Admin (all)
 
 #### comfort_profiles
 ```sql
@@ -172,7 +176,7 @@ CREATE TABLE comfort_profiles (
     UNIQUE KEY unique_user_profile (user_id)
 );
 ```
-**Access:** Organizer (participants in their events), Participant (self only), IT Admin (all)
+**Access:** Event Creator (participants in their events), User (self only), IT Admin (all)
 
 #### date_proposals
 ```sql
@@ -191,7 +195,7 @@ CREATE TABLE date_proposals (
     INDEX idx_event_date (event_id, proposed_date)
 );
 ```
-**Access:** Organizer (event dates), Participant (event dates), IT Admin (all)
+**Access:** Event Creator (create/delete proposals for their events), Participants (view proposals for events they joined), IT Admin (all)
 
 #### date_votes
 ```sql
@@ -208,7 +212,7 @@ CREATE TABLE date_votes (
     UNIQUE KEY unique_proposal_user (date_proposal_id, user_id)
 );
 ```
-**Access:** Organizer (event votes), Participant (self votes), IT Admin (all)
+**Access:** Event Creator (view all votes for their events), Participants (self votes), IT Admin (all)
 
 #### weather_forecasts
 ```sql
@@ -234,7 +238,7 @@ CREATE TABLE weather_forecasts (
     INDEX idx_source (source)
 );
 ```
-**Access:** Organizer (via events), System caching, IT Admin (all)
+**Access:** Event Creators and Participants (via events), System caching, IT Admin (all)
 
 #### risk_scores
 ```sql
@@ -256,7 +260,7 @@ CREATE TABLE risk_scores (
     INDEX idx_overall_score (overall_score)
 );
 ```
-**Access:** Organizer (event risk scores), IT Admin (all)
+**Access:** Event Creator (risk scores for their events), IT Admin (all)
 
 #### notifications
 ```sql
@@ -349,8 +353,7 @@ CREATE TABLE api_keys (
 **Authentication:** Laravel Sanctum (Token-based)
 **Content-Type:** `application/json`
 **Rate Limiting:**
-- Organizer: 120 requests/minute
-- Participant: 60 requests/minute
+- Authenticated Users: 120 requests/minute
 - IT Admin: 300 requests/minute
 
 ### 3.2 Authentication Endpoints
@@ -369,8 +372,7 @@ CREATE TABLE api_keys (
   "name": "John Doe",
   "email": "john@example.com",
   "password": "SecurePass123!",
-  "password_confirmation": "SecurePass123!",
-  "role": "organizer"
+  "password_confirmation": "SecurePass123!"
 }
 ```
 
@@ -381,8 +383,7 @@ CREATE TABLE api_keys (
     "user": {
       "uuid": "550e8400-e29b-41d4-a716-446655440000",
       "name": "John Doe",
-      "email": "john@example.com",
-      "role": "organizer"
+      "email": "john@example.com"
     },
     "token": "1|abc123xyz..."
   }
@@ -399,17 +400,17 @@ CREATE TABLE api_keys (
 }
 ```
 
-### 3.3 Event Endpoints (Organizer)
+### 3.3 Event Endpoints
 
-| Endpoint | Method | Auth | Role | Description |
-|----------|--------|------|------|-------------|
-| `/events` | GET | Bearer | Organizer, Participant | List events |
-| `/events` | POST | Bearer | Organizer | Create event |
-| `/events/{uuid}` | GET | Bearer | Organizer, Participant | Get event details |
-| `/events/{uuid}` | PUT | Bearer | Organizer | Update event |
-| `/events/{uuid}` | DELETE | Bearer | Organizer | Delete event |
-| `/events/{uuid}/participants` | POST | Bearer | Organizer | Invite participant |
-| `/events/{uuid}/participants/{userUuid}` | DELETE | Bearer | Organizer | Remove participant |
+| Endpoint | Method | Auth | Access | Description |
+|----------|--------|------|--------|-------------|
+| `/events` | GET | Bearer | All Users | List user's events (created or participating) |
+| `/events` | POST | Bearer | All Users | Create event |
+| `/events/{uuid}` | GET | Bearer | Creator/Participants | Get event details |
+| `/events/{uuid}` | PUT | Bearer | Event Creator | Update event |
+| `/events/{uuid}` | DELETE | Bearer | Event Creator | Delete event |
+| `/events/{uuid}/participants` | POST | Bearer | Event Creator | Invite participant |
+| `/events/{uuid}/participants/{userUuid}` | DELETE | Bearer | Event Creator | Remove participant |
 
 **Request: POST /events**
 ```json
@@ -439,7 +440,7 @@ CREATE TABLE api_keys (
       "name": "Long Beach, CA"
     },
     "status": "draft",
-    "organizer": {
+    "creator": {
       "uuid": "550e8400-e29b-41d4-a716-446655440000",
       "name": "John Doe"
     },
@@ -448,14 +449,14 @@ CREATE TABLE api_keys (
 }
 ```
 
-### 3.4 Participant Endpoints
+### 3.4 Event Participation Endpoints
 
-| Endpoint | Method | Auth | Role | Description |
-|----------|--------|------|------|-------------|
-| `/events/{uuid}/accept` | POST | Bearer | Participant | Accept invitation |
-| `/events/{uuid}/decline` | POST | Bearer | Participant | Decline invitation |
-| `/events/{uuid}/leave` | POST | Bearer | Participant | Leave event |
-| `/date-proposals/{id}/vote` | POST | Bearer | Participant | Vote on date |
+| Endpoint | Method | Auth | Access | Description |
+|----------|--------|------|--------|-------------|
+| `/events/{uuid}/accept` | POST | Bearer | Invited Users | Accept invitation |
+| `/events/{uuid}/decline` | POST | Bearer | Invited Users | Decline invitation |
+| `/events/{uuid}/leave` | POST | Bearer | Participants | Leave event |
+| `/date-proposals/{id}/vote` | POST | Bearer | Creator/Participants | Vote on date |
 
 **Request: POST /date-proposals/{id}/vote**
 ```json
@@ -478,11 +479,11 @@ CREATE TABLE api_keys (
 
 ### 3.5 Comfort Profile Endpoints
 
-| Endpoint | Method | Auth | Role | Description |
-|----------|--------|------|------|-------------|
-| `/profile/comfort` | GET | Bearer | Participant | Get own profile |
-| `/profile/comfort` | POST | Bearer | Participant | Create profile |
-| `/profile/comfort` | PUT | Bearer | Participant | Update profile |
+| Endpoint | Method | Auth | Access | Description |
+|----------|--------|------|--------|-------------|
+| `/profile/comfort` | GET | Bearer | All Users | Get own profile |
+| `/profile/comfort` | POST | Bearer | All Users | Create profile |
+| `/profile/comfort` | PUT | Bearer | All Users | Update profile |
 
 **Request: POST /profile/comfort**
 ```json
@@ -499,12 +500,12 @@ CREATE TABLE api_keys (
 
 ### 3.6 Date Proposal Endpoints
 
-| Endpoint | Method | Auth | Role | Description |
-|----------|--------|------|------|-------------|
-| `/events/{uuid}/date-proposals` | GET | Bearer | Organizer, Participant | List proposed dates |
-| `/events/{uuid}/date-proposals` | POST | Bearer | Organizer | Create date proposal |
-| `/events/{uuid}/date-proposals/{id}` | DELETE | Bearer | Organizer | Delete proposal |
-| `/events/{uuid}/optimize-dates` | POST | Bearer | Organizer | Run Smart Date Optimizer |
+| Endpoint | Method | Auth | Access | Description |
+|----------|--------|------|--------|-------------|
+| `/events/{uuid}/date-proposals` | GET | Bearer | Creator/Participants | List proposed dates |
+| `/events/{uuid}/date-proposals` | POST | Bearer | Event Creator | Create date proposal |
+| `/events/{uuid}/date-proposals/{id}` | DELETE | Bearer | Event Creator | Delete proposal |
+| `/events/{uuid}/optimize-dates` | POST | Bearer | Event Creator | Run Smart Date Optimizer |
 
 **Request: POST /events/{uuid}/optimize-dates**
 ```json
@@ -598,9 +599,10 @@ protected $routeMiddleware = [
 **Usage in routes:**
 ```php
 // routes/api.php
-Route::middleware(['auth:sanctum', 'role:organizer', 'audit'])
+Route::middleware(['auth:sanctum', 'audit'])
     ->group(function () {
         Route::post('/events', [EventController::class, 'store']);
+        // All authenticated users can create events
     });
 ```
 
@@ -608,12 +610,12 @@ Route::middleware(['auth:sanctum', 'role:organizer', 'audit'])
 
 ## 4. Application Flow
 
-### 4.1 Organizer Flow
+### 4.1 Event Creator Flow
 
 ```
 ┌─────────────────┐
 │   Registration  │
-│  (Organizer)    │
+│   (Any User)    │
 └────────┬────────┘
          │
          v
@@ -630,8 +632,8 @@ Route::middleware(['auth:sanctum', 'role:organizer', 'audit'])
          v
 ┌─────────────────────────────────────┐
 │  Dashboard (View Events)            │
-│  - Active Events                    │
-│  - Draft Events                     │
+│  - My Created Events                │
+│  - Events I'm Participating In      │
 │  - Completed Events                 │
 └────────┬────────────────────────────┘
          │
@@ -1038,12 +1040,13 @@ class RouteServiceProvider extends ServiceProvider
                 return Limit::perMinute(10)->by($request->ip());
             }
 
-            return match ($user->role) {
-                'it_admin' => Limit::perMinute(300)->by($user->id),
-                'organizer' => Limit::perMinute(120)->by($user->id),
-                'participant' => Limit::perMinute(60)->by($user->id),
-                default => Limit::perMinute(30)->by($user->id),
-            };
+            // Check if user is IT admin
+            if ($user->email === config('app.admin_email')) {
+                return Limit::perMinute(300)->by($user->id);
+            }
+
+            // All authenticated users have same rate limit
+            return Limit::perMinute(120)->by($user->id);
         });
     }
 }
@@ -1606,7 +1609,7 @@ lib/
 ### 8.1 Personalized Comfort Profiles™
 
 **Database:** `comfort_profiles` table
-**Roles:** Participant (create/edit own), Organizer (view participants')
+**Access:** All users (create/edit own), Event creators (view participants' profiles for their events)
 
 **Backend Logic:** `app/Services/ComfortScoreService.php`
 ```php
@@ -1746,7 +1749,7 @@ class ComfortScoreService
 ### 8.2 Smart Date Optimizer
 
 **Endpoint:** `POST /events/{uuid}/optimize-dates`
-**Role:** Organizer only
+**Access:** Event Creator only
 
 **Backend Controller:** `app/Http/Controllers/DateOptimizerController.php`
 ```php
@@ -1771,8 +1774,8 @@ class DateOptimizerController extends Controller
     {
         $event = Event::where('uuid', $uuid)->firstOrFail();
 
-        // Verify organizer
-        if ($event->organizer_id !== $request->user()->id) {
+        // Verify event creator
+        if ($event->creator_id !== $request->user()->id) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
@@ -1891,7 +1894,7 @@ class DateOptimizerController extends Controller
 ### 8.3 Dynamic Risk Scoring
 
 **Table:** `risk_scores`
-**Role:** Organizer only
+**Access:** Event Creator (for their events)
 
 **Logic integrated in Smart Date Optimizer above**
 

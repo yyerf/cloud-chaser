@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
-import 'home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -17,7 +16,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _authService = AuthService();
   bool _isLoading = false;
   String? _errorMessage;
-  String _selectedRole = 'participant';
 
   @override
   void dispose() {
@@ -42,7 +40,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        role: _selectedRole,
       );
 
       // Log out immediately after registration (clear token)
@@ -173,30 +170,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       return 'Password must be at least 8 characters';
                     }
                     return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  value: _selectedRole,
-                  decoration: const InputDecoration(
-                    labelText: 'Role',
-                    prefixIcon: Icon(Icons.badge),
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'participant',
-                      child: Text('Participant'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'organizer',
-                      child: Text('Organizer'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedRole = value!;
-                    });
                   },
                 ),
                 const SizedBox(height: 24),

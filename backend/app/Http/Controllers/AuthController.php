@@ -20,7 +20,6 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'confirmed', Password::defaults()],
-            'role' => ['required', 'in:organizer,participant'],
         ]);
 
         $user = User::create([
@@ -28,7 +27,6 @@ class AuthController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
             'is_active' => true,
         ]);
 
@@ -40,7 +38,6 @@ class AuthController extends Controller
                     'uuid' => $user->uuid,
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->role,
                 ],
                 'token' => $token,
             ],
@@ -83,7 +80,6 @@ class AuthController extends Controller
                     'uuid' => $user->uuid,
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->role,
                 ],
                 'token' => $token,
             ],
@@ -114,7 +110,6 @@ class AuthController extends Controller
                 'uuid' => $user->uuid,
                 'name' => $user->name,
                 'email' => $user->email,
-                'role' => $user->role,
                 'is_active' => $user->is_active,
                 'last_login_at' => $user->last_login_at,
                 'created_at' => $user->created_at,

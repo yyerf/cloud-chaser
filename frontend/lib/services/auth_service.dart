@@ -8,14 +8,12 @@ class AuthService {
     required String name,
     required String email,
     required String password,
-    required String role,
   }) async {
     final response = await _api.post('auth/register', {
       'name': name,
       'email': email,
       'password': password,
       'password_confirmation': password,
-      'role': role,
     });
 
     if (response.statusCode == 201) {

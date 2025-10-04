@@ -17,7 +17,7 @@ class Event extends Model
      */
     protected $fillable = [
         'uuid',
-        'organizer_id',
+        'creator_id',
         'title',
         'description',
         'activity_type',
@@ -45,11 +45,11 @@ class Event extends Model
     }
 
     /**
-     * Get the organizer (user) of this event.
+     * Get the creator (user) of this event.
      */
-    public function organizer()
+    public function creator()
     {
-        return $this->belongsTo(User::class, 'organizer_id');
+        return $this->belongsTo(User::class, 'creator_id');
     }
 
     /**

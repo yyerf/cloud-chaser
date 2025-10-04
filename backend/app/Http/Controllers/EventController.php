@@ -15,14 +15,14 @@ class EventController extends Controller
     {
         $user = $request->user();
 
-        // Get events where user is organizer or participant
+        // Get events where user is creator or participant
         $events = Event::where(function ($query) use ($user) {
-            $query->where('organizer_id', $user->id)
+            $query->where('creator_id', $user->id)
                 ->orWhereHas('participants', function ($q) use ($user) {
                     $q->where('user_id', $user->id);
                 });
         })
-            ->with(['organizer:id,uuid,name', 'participants'])
+            ->with(['creator:id,uuid,name', 'participants'])
             ->latest()
             ->get();
 
@@ -42,11 +42,11 @@ class EventController extends Controller
                     'final_date' => $event->final_date,
                     'final_start_time' => $event->final_start_time,
                     'final_end_time' => $event->final_end_time,
-                    'organizer' => [
-                        'uuid' => $event->organizer->uuid,
-                        'name' => $event->organizer->name,
+                    'creator' => [
+                        'uuid' => $event->creator->uuid,
+                        'name' => $event->creator->name,
                     ],
-                    'is_organizer' => $event->organizer_id === $user->id,
+                    'is_creator' => $event->creator_id === $user->id,
                     'participants_count' => $event->participants->count(),
                     'created_at' => $event->created_at,
                     'updated_at' => $event->updated_at,
@@ -56,7 +56,7 @@ class EventController extends Controller
     }
 
     /**
-     * Store a newly created event (organizer only)
+     * Store a newly created event (any authenticated user)
      */
     public function store(Request $request)
     {
@@ -71,7 +71,7 @@ class EventController extends Controller
 
         $event = Event::create([
             'uuid' => Str::uuid(),
-            'organizer_id' => $request->user()->id,
+            'creator_id' => $request->user()->id,
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
             'activity_type' => $validated['activity_type'],
@@ -93,7 +93,7 @@ class EventController extends Controller
                     'name' => $event->location_name,
                 ],
                 'status' => $event->status,
-                'organizer' => [
+                'creator' => [
                     'uuid' => $request->user()->uuid,
                     'name' => $request->user()->name,
                 ],
@@ -107,14 +107,14 @@ class EventController extends Controller
      */
     public function show(Request $request, string $uuid)
     {
-        $event = Event::where('uuid', $uuid)->with(['organizer', 'participants.user'])->firstOrFail();
+        $event = Event::where('uuid', $uuid)->with(['creator', 'participants.user'])->firstOrFail();
         $user = $request->user();
 
-        // Check if user has access (organizer or participant)
-        $isOrganizer = $event->organizer_id === $user->id;
+        // Check if user has access (creator or participant)
+        $isCreator = $event->creator_id === $user->id;
         $isParticipant = $event->participants->contains('user_id', $user->id);
 
-        if (!$isOrganizer && !$isParticipant) {
+        if (!$isCreator && !$isParticipant) {
             return response()->json([
                 'message' => 'You do not have access to this event',
             ], 403);
@@ -135,10 +135,10 @@ class EventController extends Controller
                 'final_date' => $event->final_date,
                 'final_start_time' => $event->final_start_time,
                 'final_end_time' => $event->final_end_time,
-                'organizer' => [
-                    'uuid' => $event->organizer->uuid,
-                    'name' => $event->organizer->name,
-                    'email' => $event->organizer->email,
+                'creator' => [
+                    'uuid' => $event->creator->uuid,
+                    'name' => $event->creator->name,
+                    'email' => $event->creator->email,
                 ],
                 'participants' => $event->participants->map(function ($participant) {
                     return [
@@ -149,7 +149,7 @@ class EventController extends Controller
                         'joined_at' => $participant->joined_at,
                     ];
                 }),
-                'is_organizer' => $isOrganizer,
+                'is_creator' => $isCreator,
                 'created_at' => $event->created_at,
                 'updated_at' => $event->updated_at,
             ],
@@ -157,16 +157,16 @@ class EventController extends Controller
     }
 
     /**
-     * Update the specified event (organizer only)
+     * Update the specified event (creator only)
      */
     public function update(Request $request, string $uuid)
     {
         $event = Event::where('uuid', $uuid)->firstOrFail();
 
-        // Check if user is the organizer
-        if ($event->organizer_id !== $request->user()->id) {
+        // Check if user is the creator
+        if ($event->creator_id !== $request->user()->id) {
             return response()->json([
-                'message' => 'Only the organizer can update this event',
+                'message' => 'Only the event creator can update this event',
             ], 403);
         }
 
@@ -220,16 +220,16 @@ class EventController extends Controller
     }
 
     /**
-     * Remove the specified event (organizer only)
+     * Remove the specified event (creator only)
      */
     public function destroy(Request $request, string $uuid)
     {
         $event = Event::where('uuid', $uuid)->firstOrFail();
 
-        // Check if user is the organizer
-        if ($event->organizer_id !== $request->user()->id) {
+        // Check if user is the creator
+        if ($event->creator_id !== $request->user()->id) {
             return response()->json([
-                'message' => 'Only the organizer can delete this event',
+                'message' => 'Only the event creator can delete this event',
             ], 403);
         }
 

@@ -24,7 +24,6 @@ class User extends Authenticatable
         'email',
         'password',
         'uuid',
-        'role',
         'is_active',
         'last_login_at',
     ];
@@ -55,11 +54,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Get the events organized by this user.
+     * Get the events created by this user.
      */
-    public function organizedEvents()
+    public function createdEvents()
     {
-        return $this->hasMany(Event::class, 'organizer_id');
+        return $this->hasMany(Event::class, 'creator_id');
     }
 
     /**

@@ -14,7 +14,8 @@
       "Bash(\"C:\\Users\\Administrator\\.config\\herd-lite\\bin\\composer.bat\" require laravel/sanctum)",
       "Bash(timeout:*)",
       "Bash(curl:*)",
-      "Bash(flutter pub:*)"
+      "Bash(flutter pub:*)",
+      "Bash(flutter analyze:*)"
     ],
     "deny": [],
     "ask": []

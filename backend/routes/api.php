@@ -39,27 +39,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/', [ComfortProfileController::class, 'update']);
     });
 
-    // Event routes (Both organizers and participants can view)
+    // Event routes (All authenticated users)
     Route::get('/events', [EventController::class, 'index']);
     Route::get('/events/{uuid}', [EventController::class, 'show']);
-
-    // Organizer-only event routes
-    Route::middleware(['role:organizer', 'audit'])->group(function () {
-        Route::post('/events', [EventController::class, 'store']);
-        Route::put('/events/{uuid}', [EventController::class, 'update']);
-        Route::delete('/events/{uuid}', [EventController::class, 'destroy']);
-    });
+    Route::post('/events', [EventController::class, 'store'])->middleware('audit');
+    Route::put('/events/{uuid}', [EventController::class, 'update'])->middleware('audit');
+    Route::delete('/events/{uuid}', [EventController::class, 'destroy'])->middleware('audit');
 
     // Date Proposal routes
     Route::prefix('events/{eventUuid}/date-proposals')->group(function () {
         // All authenticated users can view proposals
         Route::get('/', [DateProposalController::class, 'index']);
 
-        // Organizers can create and delete proposals
-        Route::middleware(['role:organizer', 'audit'])->group(function () {
-            Route::post('/', [DateProposalController::class, 'store']);
-            Route::delete('/{proposalId}', [DateProposalController::class, 'destroy']);
-        });
+        // Event creators can create and delete proposals (checked in controller)
+        Route::post('/', [DateProposalController::class, 'store'])->middleware('audit');
+        Route::delete('/{proposalId}', [DateProposalController::class, 'destroy'])->middleware('audit');
     });
 
     // Voting on date proposals (all authenticated users can vote)
