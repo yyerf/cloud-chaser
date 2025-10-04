@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/ml_service.dart';
 
 /// Example screen showing how to use the ML Service
-/// 
+///
 /// This demonstrates all three ML prediction endpoints:
 /// 1. General prediction
 /// 2. Event risk score
@@ -16,7 +16,7 @@ class MLPredictionExample extends StatefulWidget {
 
 class _MLPredictionExampleState extends State<MLPredictionExample> {
   final MLService _mlService = MLService();
-  
+
   bool _isLoading = false;
   String _result = '';
   double? _riskScore;
@@ -33,9 +33,9 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
     try {
       // Example weather data
       final result = await _mlService.getEventRiskScore(
-        temperature: 28.5,  // 28.5°C
-        humidity: 75.0,     // 75%
-        windSpeed: 12.3,    // 12.3 km/h
+        temperature: 28.5, // 28.5°C
+        humidity: 75.0, // 75%
+        windSpeed: 12.3, // 12.3 km/h
       );
 
       setState(() {
@@ -87,7 +87,8 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
 
       setState(() {
         _optimizedDates = optimized;
-        _result = 'Found ${optimized.length} optimized dates (sorted by safety)';
+        _result =
+            'Found ${optimized.length} optimized dates (sorted by safety)';
         _isLoading = false;
       });
     } catch (e) {
@@ -124,9 +125,7 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ML Prediction Example'),
-      ),
+      appBar: AppBar(title: const Text('ML Prediction Example')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -183,8 +182,8 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
                     color: _safetyLevel == 'safe'
                         ? Colors.green[100]
                         : _safetyLevel == 'caution'
-                            ? Colors.orange[100]
-                            : Colors.red[100],
+                        ? Colors.orange[100]
+                        : Colors.red[100],
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Column(
@@ -204,8 +203,8 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
                           color: _safetyLevel == 'safe'
                               ? Colors.green[900]
                               : _safetyLevel == 'caution'
-                                  ? Colors.orange[900]
-                                  : Colors.red[900],
+                              ? Colors.orange[900]
+                              : Colors.red[900],
                         ),
                       ),
                     ],
@@ -225,8 +224,8 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
                             backgroundColor: date['safety_level'] == 'safe'
                                 ? Colors.green
                                 : date['safety_level'] == 'caution'
-                                    ? Colors.orange
-                                    : Colors.red,
+                                ? Colors.orange
+                                : Colors.red,
                             child: Text('${index + 1}'),
                           ),
                           title: Text(date['date']),
@@ -240,8 +239,8 @@ class _MLPredictionExampleState extends State<MLPredictionExample> {
                               color: date['safety_level'] == 'safe'
                                   ? Colors.green
                                   : date['safety_level'] == 'caution'
-                                      ? Colors.orange
-                                      : Colors.red,
+                                  ? Colors.orange
+                                  : Colors.red,
                             ),
                           ),
                         ),

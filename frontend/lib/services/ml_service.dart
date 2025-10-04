@@ -5,7 +5,7 @@ class MLService {
   final ApiService _apiService = ApiService();
 
   /// Make a general prediction using the ML model
-  /// 
+  ///
   /// Example:
   /// ```dart
   /// final prediction = await mlService.getPrediction([28.5, 75.0, 12.3]);
@@ -32,12 +32,12 @@ class MLService {
   }
 
   /// Get event risk score based on weather conditions
-  /// 
+  ///
   /// Returns a risk score between 0 and 1:
   /// - 0.0 - 0.3: Safe
   /// - 0.3 - 0.6: Caution
   /// - 0.6 - 1.0: Unsafe
-  /// 
+  ///
   /// Example:
   /// ```dart
   /// final result = await mlService.getEventRiskScore(
@@ -79,9 +79,9 @@ class MLService {
   }
 
   /// Get optimized dates for an event based on weather forecasts
-  /// 
+  ///
   /// Returns a list of dates sorted by safety (best dates first)
-  /// 
+  ///
   /// Example:
   /// ```dart
   /// final weatherData = [
@@ -98,7 +98,7 @@ class MLService {
   ///     'wind_speed': 8.5,
   ///   },
   /// ];
-  /// 
+  ///
   /// final optimized = await mlService.getOptimizedDates(weatherData);
   /// // Returns dates sorted by safety score (safest first)
   /// ```
@@ -126,7 +126,7 @@ class MLService {
   }
 
   /// Get safety level text and color based on risk score
-  /// 
+  ///
   /// Returns a map with 'level' and 'color' keys
   Map<String, dynamic> getSafetyInfo(double riskScore) {
     if (riskScore < 0.3) {

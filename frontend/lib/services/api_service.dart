@@ -1,11 +1,12 @@
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiService {
-  // For Android Emulator: use 10.0.2.2
-  // For iOS Simulator/Physical device/Chrome: use localhost or your computer's IP
-  static const String baseUrl = 'http://localhost:8000/api';
+  // Get API URL from .env file
+  static String get baseUrl =>
+      dotenv.env['API_BASE_URL'] ?? 'https://api.diapana.dev/api';
   String? _token;
 
   Future<void> loadToken() async {
@@ -26,10 +27,10 @@ class ApiService {
   }
 
   Map<String, String> get headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (_token != null) 'Authorization': 'Bearer $_token',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    if (_token != null) 'Authorization': 'Bearer $_token',
+  };
 
   Future<http.Response> get(String endpoint) async {
     await loadToken();
