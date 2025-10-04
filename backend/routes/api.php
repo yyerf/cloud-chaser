@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComfortProfileController;
 use App\Http\Controllers\DateProposalController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,6 +52,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/events/{uuid}', [EventController::class, 'update']);
     Route::delete('/events/{uuid}', [EventController::class, 'destroy']);
     Route::post('/events/{uuid}/join', [EventController::class, 'join']);
+
+    // Event chat and participants
+    Route::get('/events/{uuid}/messages', [EventController::class, 'messages']);
+    Route::post('/events/{uuid}/messages', [EventController::class, 'sendMessage']);
+    Route::get('/events/{uuid}/available-users', [EventController::class, 'availableUsers']);
+    Route::post('/events/{uuid}/participants', [EventController::class, 'addParticipant']);
+    Route::delete('/events/{uuid}/participants/{userId}', [EventController::class, 'removeParticipant']);
+
+    // Users
+    Route::get('/users', [UserController::class, 'index']);
 
     // Date Proposal routes
     Route::prefix('events/{eventUuid}/date-proposals')->group(function () {

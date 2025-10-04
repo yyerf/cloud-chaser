@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import 'login_screen.dart';
 import 'calendar_screen.dart';
 import 'map_screen.dart';
+import 'chat_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -82,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildHomeView(),
             CalendarScreen(user: widget.user),
             MapScreen(user: widget.user),
+            ChatScreen(user: widget.user),
             _buildProfileView(),
           ],
         ),
@@ -404,7 +406,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildNavItem(Icons.home, 0),
             _buildNavItem(Icons.calendar_month, 1),
             _buildNavItem(Icons.map, 2),
-            _buildNavItem(Icons.person, 3),
+            _buildNavItem(Icons.chat, 3),
+            _buildNavItem(Icons.person, 4),
           ],
         ),
       ),

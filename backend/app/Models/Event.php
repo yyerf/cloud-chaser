@@ -93,4 +93,12 @@ class Event extends Model
     {
         return $this->hasMany(EventFeedback::class);
     }
+
+    /**
+     * Get the messages for this event.
+     */
+    public function messages()
+    {
+        return $this->hasMany(EventMessage::class);
+    }
 }

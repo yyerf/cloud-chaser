@@ -50,6 +50,25 @@ class ApiService {
     return _handleResponse(response);
   }
 
+  Future<http.Response> put(String endpoint, Map<String, dynamic> body) async {
+    await loadToken();
+    final response = await http.put(
+      Uri.parse('$baseUrl/$endpoint'),
+      headers: headers,
+      body: jsonEncode(body),
+    );
+    return _handleResponse(response);
+  }
+
+  Future<http.Response> delete(String endpoint) async {
+    await loadToken();
+    final response = await http.delete(
+      Uri.parse('$baseUrl/$endpoint'),
+      headers: headers,
+    );
+    return _handleResponse(response);
+  }
+
   http.Response _handleResponse(http.Response response) {
     if (response.statusCode == 401) {
       clearToken();

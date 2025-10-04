@@ -139,6 +139,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     String activityType = 'outdoor';
     String safetyLevel = '';
     bool showSuggestions = false;
+    List<Map<String, dynamic>> availableUsers = [];
+    List<int> selectedUserIds = [];
 
     showDialog(
       context: context,
@@ -395,6 +397,75 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    try {
+                      final response = await _eventService.getAvailableUsers();
+                      setDialogState(() {
+                        availableUsers = response;
+                      });
+                      if (response.isEmpty) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('No users available to add'),
+                            backgroundColor: Colors.orange,
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to load users: ${e.toString()}'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.person_add),
+                  label: const Text('Add Participants'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50),
+                  ),
+                ),
+                if (availableUsers.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey[100],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Select Participants:',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        ...availableUsers.map((user) {
+                          final isSelected = selectedUserIds.contains(user['id']);
+                          return CheckboxListTile(
+                            title: Text(user['name'] ?? 'User'),
+                            subtitle: Text(user['email'] ?? ''),
+                            value: isSelected,
+                            dense: true,
+                            onChanged: (value) {
+                              setDialogState(() {
+                                if (value == true) {
+                                  selectedUserIds.add(user['id']);
+                                } else {
+                                  selectedUserIds.remove(user['id']);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -416,7 +487,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 }
 
                 try {
-                  await _eventService.createEvent(
+                  final eventData = await _eventService.createEvent(
                     title: titleController.text,
                     description: descriptionController.text,
                     activityType: activityType,
@@ -427,6 +498,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     startTime: startTime,
                     endTime: endTime,
                   );
+
+                  // Add participants
+                  if (selectedUserIds.isNotEmpty) {
+                    for (final userId in selectedUserIds) {
+                      try {
+                        await _eventService.addParticipant(eventData['uuid'], userId);
+                      } catch (e) {
+                        // Continue adding others
+                      }
+                    }
+                  }
 
                   Navigator.pop(dialogContext);
                   if (mounted) {
@@ -453,6 +535,227 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 foregroundColor: Colors.white,
               ),
               child: const Text('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditEventDialog(Map<String, dynamic> event) {
+    final titleController = TextEditingController(text: event['title']);
+    final descriptionController = TextEditingController(text: event['description']);
+    final locationController = TextEditingController(text: event['location']?['name']);
+    List<Map<String, dynamic>> participants = [];
+    List<Map<String, dynamic>> availableUsers = [];
+    bool isLoadingParticipants = false;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Edit Event'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: descriptionController,
+                  decoration: const InputDecoration(
+                    labelText: 'Description',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: locationController,
+                  decoration: const InputDecoration(
+                    labelText: 'Location',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                const Text(
+                  'Manage Participants',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    setDialogState(() => isLoadingParticipants = true);
+                    try {
+                      final eventData = await _eventService.getEvent(event['uuid']);
+                      final users = await _eventService.getAvailableUsers();
+
+                      setDialogState(() {
+                        participants = List<Map<String, dynamic>>.from(eventData['participants'] ?? []);
+                        availableUsers = users;
+                        isLoadingParticipants = false;
+                      });
+                    } catch (e) {
+                      setDialogState(() => isLoadingParticipants = false);
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.people),
+                  label: const Text('Load Participants'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 45),
+                  ),
+                ),
+                if (isLoadingParticipants)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  ),
+                if (participants.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.blue[50],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Current Participants:', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        ...participants.map((participant) {
+                          return ListTile(
+                            dense: true,
+                            title: Text(participant['name'] ?? 'User'),
+                            subtitle: Text(participant['email'] ?? ''),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.remove_circle, color: Colors.red),
+                              onPressed: () async {
+                                try {
+                                  final participantId = participant['id'];
+                                  if (participantId != null) {
+                                    await _eventService.removeParticipant(event['uuid'], participantId);
+                                    setDialogState(() {
+                                      participants.removeWhere((p) => p['id'] == participantId);
+                                    });
+                                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                      const SnackBar(content: Text('Participant removed'), backgroundColor: Colors.green),
+                                    );
+                                  }
+                                } catch (e) {
+                                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                    SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+                                  );
+                                }
+                              },
+                            ),
+                          );
+                        }).toList(),
+                      ],
+                    ),
+                  ),
+                ],
+                if (availableUsers.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.green[50],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Add New Participants:', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        ...availableUsers.map((user) {
+                          final isAlreadyParticipant = participants.any((p) => p['email'] == user['email']);
+                          return ListTile(
+                            dense: true,
+                            title: Text(user['name'] ?? 'User'),
+                            subtitle: Text(user['email'] ?? ''),
+                            trailing: isAlreadyParticipant
+                                ? const Icon(Icons.check, color: Colors.green)
+                                : IconButton(
+                                    icon: const Icon(Icons.add_circle, color: Colors.green),
+                                    onPressed: () async {
+                                      try {
+                                        await _eventService.addParticipant(event['uuid'], user['id']);
+                                        final eventData = await _eventService.getEvent(event['uuid']);
+                                        setDialogState(() {
+                                          participants = List<Map<String, dynamic>>.from(eventData['participants'] ?? []);
+                                        });
+                                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                          const SnackBar(content: Text('Participant added'), backgroundColor: Colors.green),
+                                        );
+                                      } catch (e) {
+                                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                          SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+                                        );
+                                      }
+                                    },
+                                  ),
+                          );
+                        }).toList(),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  await _eventService.updateEvent(
+                    eventUuid: event['uuid'],
+                    title: titleController.text,
+                    description: descriptionController.text,
+                    locationName: locationController.text,
+                    lat: event['location']?['lat'] ?? _lat,
+                    lng: event['location']?['lng'] ?? _lng,
+                  );
+
+                  Navigator.pop(context);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Event updated successfully!'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                    _loadEvents();
+                  }
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed: ${e.toString()}'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Update'),
             ),
           ],
         ),
@@ -687,7 +990,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ],
             const SizedBox(height: 12),
-            if (!isCreator)
+            if (isCreator)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _showEditEventDialog(event),
+                  icon: const Icon(Icons.edit),
+                  label: const Text('Edit Event'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              )
+            else
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(

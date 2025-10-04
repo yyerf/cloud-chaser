@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\EventMessage;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -113,13 +115,14 @@ class EventController extends Controller
      */
     public function show(Request $request, string $uuid)
     {
-        $event = Event::where('uuid', $uuid)->with(['creator', 'participants.user'])->firstOrFail();
+        $event = Event::where('uuid', $uuid)->with(['creator', 'participants'])->firstOrFail();
         $user = $request->user();
 
         // Check if user has access (creator or participant)
         $isCreator = $event->creator_id === $user->id;
-        $isParticipant = $event->participants->contains('user_id', $user->id);
+        $isParticipant = $event->participants->contains('id', $user->id);
 
+        // Allow access if user is creator OR participant
         if (!$isCreator && !$isParticipant) {
             return response()->json([
                 'message' => 'You do not have access to this event',
@@ -148,11 +151,12 @@ class EventController extends Controller
                 ],
                 'participants' => $event->participants->map(function ($participant) {
                     return [
-                        'uuid' => $participant->user->uuid,
-                        'name' => $participant->user->name,
-                        'email' => $participant->user->email,
-                        'status' => $participant->status,
-                        'joined_at' => $participant->joined_at,
+                        'id' => $participant->id,
+                        'uuid' => $participant->uuid,
+                        'name' => $participant->name,
+                        'email' => $participant->email,
+                        'status' => $participant->pivot->status ?? 'accepted',
+                        'joined_at' => $participant->pivot->joined_at ?? null,
                     ];
                 }),
                 'is_creator' => $isCreator,
@@ -277,5 +281,154 @@ class EventController extends Controller
                 'joined_at' => now(),
             ],
         ]);
+    }
+
+    /**
+     * Get messages for an event
+     */
+    public function messages(Request $request, string $uuid)
+    {
+        $event = Event::where('uuid', $uuid)->firstOrFail();
+        $user = $request->user();
+
+        // Check if user has access
+        $isCreator = $event->creator_id === $user->id;
+        $isParticipant = $event->participants()->where('user_id', $user->id)->exists();
+
+        if (!$isCreator && !$isParticipant) {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        $messages = $event->messages()->with('user:id,name')->latest()->get();
+
+        return response()->json([
+            'data' => $messages->map(function ($msg) {
+                return [
+                    'id' => $msg->id,
+                    'message' => $msg->message,
+                    'user' => [
+                        'id' => $msg->user->id,
+                        'name' => $msg->user->name,
+                    ],
+                    'created_at' => $msg->created_at,
+                ];
+            }),
+        ]);
+    }
+
+    /**
+     * Send a message to an event
+     */
+    public function sendMessage(Request $request, string $uuid)
+    {
+        $event = Event::where('uuid', $uuid)->firstOrFail();
+        $user = $request->user();
+
+        // Check if user has access
+        $isCreator = $event->creator_id === $user->id;
+        $isParticipant = $event->participants()->where('user_id', $user->id)->exists();
+
+        if (!$isCreator && !$isParticipant) {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $message = EventMessage::create([
+            'event_id' => $event->id,
+            'user_id' => $user->id,
+            'message' => $validated['message'],
+        ]);
+
+        $message->load('user:id,name');
+
+        return response()->json([
+            'data' => [
+                'id' => $message->id,
+                'message' => $message->message,
+                'user' => [
+                    'id' => $message->user->id,
+                    'name' => $message->user->name,
+                ],
+                'created_at' => $message->created_at,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Get users to add as participants
+     */
+    public function availableUsers(Request $request, string $uuid)
+    {
+        $event = Event::where('uuid', $uuid)->firstOrFail();
+        $user = $request->user();
+
+        // Only creator can see available users
+        if ($event->creator_id !== $user->id) {
+            return response()->json(['message' => 'Only creator can add participants'], 403);
+        }
+
+        // Get users who are not already participants
+        $participantIds = $event->participants()->pluck('user_id')->toArray();
+        $participantIds[] = $event->creator_id; // Exclude creator
+
+        $users = User::whereNotIn('id', $participantIds)->select('id', 'name', 'email')->get();
+
+        return response()->json(['data' => $users]);
+    }
+
+    /**
+     * Add participant to event
+     */
+    public function addParticipant(Request $request, string $uuid)
+    {
+        $event = Event::where('uuid', $uuid)->firstOrFail();
+        $user = $request->user();
+
+        // Only creator can add participants
+        if ($event->creator_id !== $user->id) {
+            return response()->json(['message' => 'Only creator can add participants'], 403);
+        }
+
+        $validated = $request->validate([
+            'user_id' => ['required', 'exists:users,id'],
+        ]);
+
+        // Check if already participant
+        if ($event->participants()->where('user_id', $validated['user_id'])->exists()) {
+            return response()->json(['message' => 'User is already a participant'], 400);
+        }
+
+        $event->participants()->attach($validated['user_id'], [
+            'status' => 'accepted',
+            'joined_at' => now(),
+        ]);
+
+        return response()->json(['message' => 'Participant added successfully'], 201);
+    }
+
+    /**
+     * Remove participant from event
+     */
+    public function removeParticipant(Request $request, string $uuid, int $userId)
+    {
+        $event = Event::where('uuid', $uuid)->firstOrFail();
+        $user = $request->user();
+
+        // Only creator can remove participants
+        if ($event->creator_id !== $user->id) {
+            return response()->json(['message' => 'Only creator can remove participants'], 403);
+        }
+
+        // Don't allow removing creator
+        if ($userId === $event->creator_id) {
+            return response()->json(['message' => 'Cannot remove event creator'], 400);
+        }
+
+        $event->participants()->detach($userId);
+
+        return response()->json(['message' => 'Participant removed successfully']);
     }
 }
