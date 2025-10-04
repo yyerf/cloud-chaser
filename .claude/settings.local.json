@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(composer create-project:*)",
+      "Bash(php:*)",
+      "Bash(\"/c/ProgramData/ComposerSetup/bin/composer.bat\" --version)",
+      "Bash(\"/c/Users/Administrator/AppData/Roaming/Composer/vendor/bin/composer\" --version)",
+      "Bash(composer.phar:*)",
+      "Bash(\"/c/ProgramData/ComposerSetup/bin/composer.bat\" create-project laravel/laravel backend)",
+      "Bash(cmd //c:*)",
+      "Bash(flutter create:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
