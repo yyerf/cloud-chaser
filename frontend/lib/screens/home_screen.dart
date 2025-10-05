@@ -53,7 +53,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (mounted) {
         setState(() {
-          _weatherData = weatherData;
+          // Normalize weather data dates
+          _weatherData = {};
+          weatherData.forEach((key, value) {
+            final normalizedKey = DateTime(key.year, key.month, key.day);
+            _weatherData[normalizedKey] = value;
+          });
           _upcomingEvents = events;
           _isLoading = false;
         });
@@ -121,6 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 24),
                     _buildHourlyForecast(),
                     const SizedBox(height: 24),
+                    _buildActivitySafetyCards(),
+                    const SizedBox(height: 24),
                     _buildUpcomingEvents(),
                   ],
                 ),
@@ -164,7 +171,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildWeatherCard() {
     final today = DateTime.now();
     final todayWeather = _weatherData[DateTime(today.year, today.month, today.day)];
-    final temp = todayWeather?['temperature']?.toStringAsFixed(0) ?? '24';
+    final temp = (todayWeather?['temperature'] ?? 24).round();
+    final windSpeed = (todayWeather?['wind_speed'] ?? 10).round();
+    final humidity = (todayWeather?['humidity'] ?? 60).round();
+    final condition = todayWeather?['condition'] ?? 'Partly Cloudy';
+    final status = _getWeatherStatus(temp, windSpeed, humidity);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -194,28 +205,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '$temp° C | Partly Sunny',
+                  '$temp°C | $condition',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Today',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    status,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
                     ),
-                    SizedBox(width: 8),
-                    Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 24),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -225,21 +236,77 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  IconData _getWeatherIconForHourly(int temp, int precipitation, int windSpeed) {
+    if (precipitation > 70) return Icons.thunderstorm;
+    if (precipitation > 50) return Icons.umbrella;
+    if (precipitation > 30) return Icons.grain;
+    if (windSpeed > 30) return Icons.air;
+    if (temp > 32) return Icons.wb_sunny;
+    if (temp > 28) return Icons.wb_sunny_outlined;
+    if (temp < 15) return Icons.ac_unit;
+    if (temp < 20) return Icons.cloud;
+    return Icons.wb_cloudy;
+  }
+
+  String _getWeatherDescription(int temp, int precipitation, int windSpeed) {
+    if (precipitation > 70) return 'Stormy';
+    if (precipitation > 50) return 'Rainy';
+    if (precipitation > 30) return 'Drizzle';
+    if (windSpeed > 30) return 'Windy';
+    if (temp > 32) return 'Hot';
+    if (temp > 28) return 'Sunny';
+    if (temp < 15) return 'Cold';
+    if (temp < 20) return 'Cool';
+    return 'Cloudy';
+  }
+
+  String _getWeatherStatus(int temp, int windSpeed, int humidity) {
+    if (temp > 35) return '🔥 Very Hot';
+    if (temp > 30) return '☀️ Hot';
+    if (temp < 10) return '🥶 Very Cold';
+    if (temp < 15) return '❄️ Cold';
+    if (windSpeed > 30) return '💨 Very Windy';
+    if (windSpeed > 20) return '🌬️ Windy';
+    if (humidity > 80 || humidity < 30) return '😰 Very Uncomfortable';
+    if (temp >= 20 && temp <= 28) return '😊 Comfortable';
+    return '🌤️ Moderate';
+  }
+
   Widget _buildHourlyForecast() {
-    final hours = ['Now', '1AM', '2AM', '3AM', '4AM', '5AM', '6AM'];
-    final temps = ['26', '22', '23', '24', '25', '26', '27'];
+    final today = DateTime.now();
+    final List<Map<String, dynamic>> hourlyData = [];
+
+    for (int i = 0; i < 24; i += 3) {
+      final hour = (today.hour + i) % 24;
+      final dayOffset = (today.hour + i) ~/ 24;
+      final date = DateTime(today.year, today.month, today.day + dayOffset);
+      final normalizedDate = DateTime(date.year, date.month, date.day);
+      final weather = _weatherData[normalizedDate];
+
+      final temp = (weather?['temperature'] ?? 25).round();
+      final precipitation = (weather?['precipitation_probability'] ?? 0).round();
+      final windSpeed = (weather?['wind_speed'] ?? 10).round();
+
+      hourlyData.add({
+        'hour': i == 0 ? 'Now' : '${hour.toString().padLeft(2, '0')}:00',
+        'temp': temp,
+        'icon': _getWeatherIconForHourly(temp, precipitation, windSpeed),
+        'description': _getWeatherDescription(temp, precipitation, windSpeed),
+      });
+    }
 
     return SizedBox(
-      height: 100,
+      height: 120,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: hours.length,
+        itemCount: hourlyData.length,
         itemBuilder: (context, index) {
-          final isSelected = index == 4;
+          final data = hourlyData[index];
+          final isSelected = index == 0;
 
           return Container(
-            width: 60,
+            width: 75,
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
               color: isSelected ? const Color(0xFF4A90A4) : Colors.white.withOpacity(0.1),
@@ -249,20 +316,34 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  hours[index],
+                  data['hour'],
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 13,
+                    fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
+                Icon(
+                  data['icon'],
+                  color: Colors.white,
+                  size: 28,
+                ),
+                const SizedBox(height: 4),
                 Text(
-                  temps[index],
+                  '${data['temp']}°',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  data['description'],
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 10,
                   ),
                 ),
               ],
@@ -270,6 +351,143 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
+    );
+  }
+
+  bool _isActivitySafe(String activity, int temp, int precipitation, int windSpeed) {
+    switch (activity) {
+      case 'Running':
+        return temp >= 15 && temp <= 32 && precipitation < 40 && windSpeed < 25;
+      case 'Cycling':
+        return temp >= 10 && temp <= 35 && precipitation < 30 && windSpeed < 30;
+      case 'Hiking':
+        return temp >= 10 && temp <= 30 && precipitation < 50 && windSpeed < 35;
+      case 'Gardening':
+        return temp >= 15 && temp <= 35 && precipitation < 60;
+      case 'Swimming':
+        return temp >= 24 && precipitation < 40;
+      case 'Camping':
+        return temp >= 10 && temp <= 30 && precipitation < 30 && windSpeed < 30;
+      default:
+        return true;
+    }
+  }
+
+  Widget _buildActivitySafetyCards() {
+    final today = DateTime.now();
+    final todayWeather = _weatherData[DateTime(today.year, today.month, today.day)];
+    final temp = (todayWeather?['temperature'] ?? 24).round();
+    final precipitation = (todayWeather?['precipitation_probability'] ?? 0).round();
+    final windSpeed = (todayWeather?['wind_speed'] ?? 10).round();
+
+    final activities = [
+      {'name': 'Running', 'icon': Icons.directions_run},
+      {'name': 'Cycling', 'icon': Icons.directions_bike},
+      {'name': 'Hiking', 'icon': Icons.hiking},
+      {'name': 'Gardening', 'icon': Icons.yard},
+      {'name': 'Swimming', 'icon': Icons.pool},
+      {'name': 'Camping', 'icon': Icons.cabin},
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Activity Safety',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 138,
+          child: PageView.builder(
+            controller: PageController(viewportFraction: 0.88),
+            itemCount: activities.length,
+            itemBuilder: (context, index) {
+              final activity = activities[index];
+              final isSafe = _isActivitySafe(
+                activity['name'] as String,
+                temp,
+                precipitation,
+                windSpeed,
+              );
+
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isSafe
+                      ? Colors.green.withOpacity(0.2)
+                      : Colors.red.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSafe
+                        ? Colors.green.withOpacity(0.5)
+                        : Colors.red.withOpacity(0.5),
+                    width: 2,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      activity['icon'] as IconData,
+                      color: Colors.white,
+                      size: 38,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      activity['name'] as String,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isSafe
+                            ? Colors.green.withOpacity(0.3)
+                            : Colors.red.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isSafe ? Icons.check_circle : Icons.cancel,
+                            color: isSafe ? Colors.greenAccent : Colors.redAccent,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isSafe ? 'Safe' : 'Unsafe',
+                            style: TextStyle(
+                              color: isSafe ? Colors.greenAccent : Colors.redAccent,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -295,48 +513,88 @@ class _HomeScreenState extends State<HomeScreen> {
     final date = isSample ? DateTime.now().add(const Duration(days: 10)) : (event['final_date'] != null ? DateTime.tryParse(event['final_date']) : null);
     final daysToGo = date != null ? date.difference(DateTime.now()).inDays.clamp(0, 99) : 10;
 
+    // Get weather for event date
+    final eventWeather = date != null ? _weatherData[DateTime(date.year, date.month, date.day)] : null;
+    final temp = eventWeather != null ? (eventWeather['temperature'] ?? 24).round() : 27;
+    final windSpeed = eventWeather != null ? (eventWeather['wind_speed'] ?? 10).round() : 10;
+    final humidity = eventWeather != null ? (eventWeather['humidity'] ?? 60).round() : 60;
+    final weatherStatus = _getWeatherStatus(temp, windSpeed, humidity);
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
-          height: 100,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.15),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Colors.white.withOpacity(0.2)),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF66FFB2),
-                  borderRadius: BorderRadius.circular(3),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF66FFB2),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _buildEventInfoColumn(daysToGo.toString(), 'days to go'),
-                        _buildEventInfoColumnWithIcon(Icons.wb_cloudy_outlined, '27° C', 'forecasted'),
-                        _buildEventInfoColumnWithIcon(Icons.sentiment_satisfied_outlined, '', 'status'),
-                      ],
-                    ),
-                  ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildEventInfoColumn(daysToGo.toString(), 'days to go'),
+                          ),
+                          Expanded(
+                            child: _buildEventInfoColumnWithIcon(Icons.thermostat, '$temp°C', 'temp'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          weatherStatus,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.more_vert, color: Colors.white),
-            ],
+                const SizedBox(width: 6),
+                const Icon(Icons.more_vert, color: Colors.white, size: 18),
+              ],
+            ),
           ),
         ),
       ),
@@ -359,10 +617,11 @@ class _HomeScreenState extends State<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 18),
-            if (value.isNotEmpty) const SizedBox(width: 4),
-            if (value.isNotEmpty) Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+            Icon(icon, color: Colors.white, size: 16),
+            const SizedBox(width: 2),
+            Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
           ],
         ),
         const SizedBox(height: 2),
@@ -372,28 +631,34 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAddEventButton() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.white.withOpacity(0.2)),
+    return GestureDetector(
+      onTap: () {
+        // Navigate to Calendar tab (index 1)
+        setState(() => _currentIndex = 1);
+      },
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withOpacity(0.2)),
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 30),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 30),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text('add event', style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11)),
-      ],
+          const SizedBox(height: 8),
+          Text('add event', style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11)),
+        ],
+      ),
     );
   }
 
