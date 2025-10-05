@@ -1,7 +1,9 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/weather_service.dart';
 import '../services/auth_service.dart';
+import '../services/event_service.dart';
 import 'login_screen.dart';
 import 'calendar_screen.dart';
 import 'map_screen.dart';
@@ -19,9 +21,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _weatherService = WeatherService();
   final _authService = AuthService();
+  final _eventService = EventService();
   int _currentIndex = 0;
-  DateTime _selectedDate = DateTime.now();
   Map<DateTime, Map<String, dynamic>> _weatherData = {};
+  List<Map<String, dynamic>> _upcomingEvents = [];
   bool _isLoading = true;
 
   final double _lat = 7.1907;
@@ -35,7 +38,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadInitialData() async {
-    // Load only 7 days initially for faster loading
     try {
       final startDate = DateTime.now();
       final endDate = DateTime.now().add(const Duration(days: 7));
@@ -47,215 +49,81 @@ class _HomeScreenState extends State<HomeScreen> {
         endDate: endDate,
       );
 
+      final events = await _eventService.getEvents();
+
       if (mounted) {
         setState(() {
           _weatherData = weatherData;
+          _upcomingEvents = events;
           _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load data: ${e.toString()}')),
+        );
       }
     }
-  }
-
-  List<DateTime> _getWeekDates() {
-    final startOfWeek = _selectedDate.subtract(Duration(days: _selectedDate.weekday % 7));
-    return List.generate(7, (index) => startOfWeek.add(Duration(days: index)));
   }
 
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
+        backgroundColor: Color(0xFF2B5876),
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: IndexedStack(
-          index: _currentIndex,
-          children: [
-            _buildHomeView(),
-            CalendarScreen(user: widget.user),
-            MapScreen(user: widget.user),
-            ChatScreen(user: widget.user),
-            _buildProfileView(),
-          ],
-        ),
+      extendBody: true,
+      backgroundColor: const Color(0xFF2B5876),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          _buildHomeView(),
+          CalendarScreen(user: widget.user),
+          MapScreen(user: widget.user),
+          ChatScreen(user: widget.user),
+          _buildProfileView(),
+        ],
       ),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
 
   Widget _buildHomeView() {
-    return Column(
-      children: [
-        _buildHeader(),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                _buildTodayWeather(),
-                const SizedBox(height: 16),
-                _buildWeekCalendar(),
-                const SizedBox(height: 24),
-                _buildUpcomingEvents(),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHeader() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-      child: Text(
-        DateFormat('MMMM yyyy').format(_selectedDate).toUpperCase(),
-        style: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.5,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF2B5876),
+            Color(0xFF4E7A8C),
+            Color(0xFF8FC998),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _buildTodayWeather() {
-    final today = DateTime.now();
-    final todayWeather = _weatherData[DateTime(today.year, today.month, today.day)];
-    final temp = todayWeather?['temperature']?.toStringAsFixed(0) ?? '30';
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[300],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'TODAY',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '$temp°',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _location,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Stack(
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
                   children: [
-                    Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        gradient: const LinearGradient(
-                          colors: [
-                            Color(0xFFFFB74D),
-                            Color(0xFFFF9800),
-                            Color(0xFFF4511E),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 2,
-                      top: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF4511E),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 8),
+                    _buildWeatherCard(),
+                    const SizedBox(height: 24),
+                    _buildHourlyForecast(),
+                    const SizedBox(height: 24),
+                    _buildUpcomingEvents(),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWeekCalendar() {
-    final weekDates = _getWeekDates();
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: weekDates.map((date) => _buildDayCell(date)).toList(),
-      ),
-    );
-  }
-
-  Widget _buildDayCell(DateTime date) {
-    return InkWell(
-      onTap: () => setState(() => _selectedDate = date),
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        width: 46,
-        height: 70,
-        decoration: BoxDecoration(
-          color: Colors.grey[300],
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              DateFormat('E').format(date)[0],
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              date.day.toString(),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.black,
               ),
             ),
           ],
@@ -264,63 +132,274 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildUpcomingEvents() {
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(top: 16),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.lightBlue[100],
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(28),
-              topRight: Radius.circular(28),
-            ),
-          ),
-          child: const Text(
-            'Upcoming Events',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-        Container(
-          height: 360,
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-          decoration: BoxDecoration(
-            color: Colors.lightBlue[100],
-          ),
-          child: ListView.builder(
-            padding: EdgeInsets.zero,
-            itemCount: 4,
-            itemBuilder: (context, index) => Container(
-              margin: const EdgeInsets.only(top: 12),
-              height: 72,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border(
-                  left: BorderSide(
-                    color: Colors.cyan[300]!,
-                    width: 5,
-                  ),
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.location_on, color: Colors.white, size: 24),
+              const SizedBox(width: 8),
+              Text(
+                _location,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
+            ],
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_none, color: Colors.white, size: 28),
+            onPressed: () {},
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeatherCard() {
+    final today = DateTime.now();
+    final todayWeather = _weatherData[DateTime(today.year, today.month, today.day)];
+    final temp = todayWeather?['temperature']?.toStringAsFixed(0) ?? '24';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
+            child: Column(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      top: -15,
+                      right: -40,
+                      child: Icon(Icons.wb_sunny, color: Colors.yellow.shade600, size: 60),
+                    ),
+                    const Icon(Icons.cloud, color: Colors.white, size: 90),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '$temp° C | Partly Sunny',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Today',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 24),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildHourlyForecast() {
+    final hours = ['Now', '1AM', '2AM', '3AM', '4AM', '5AM', '6AM'];
+    final temps = ['26', '22', '23', '24', '25', '26', '27'];
+
+    return SizedBox(
+      height: 100,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: hours.length,
+        itemBuilder: (context, index) {
+          final isSelected = index == 4;
+
+          return Container(
+            width: 60,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF4A90A4) : Colors.white.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  hours[index],
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  temps[index],
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildUpcomingEvents() {
+    final nextEvent = _upcomingEvents.isNotEmpty ? _upcomingEvents.first : null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: _buildEventCard(nextEvent)),
+          const SizedBox(width: 16),
+          _buildAddEventButton(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEventCard(Map<String, dynamic>? event) {
+    final isSample = event == null;
+    final title = isSample ? 'Mt. Dinor Hike' : (event['title'] ?? 'Event');
+    final date = isSample ? DateTime.now().add(const Duration(days: 10)) : (event['final_date'] != null ? DateTime.tryParse(event['final_date']) : null);
+    final daysToGo = date != null ? date.difference(DateTime.now()).inDays.clamp(0, 99) : 10;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          height: 100,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.2)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF66FFB2),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _buildEventInfoColumn(daysToGo.toString(), 'days to go'),
+                        _buildEventInfoColumnWithIcon(Icons.wb_cloudy_outlined, '27° C', 'forecasted'),
+                        _buildEventInfoColumnWithIcon(Icons.sentiment_satisfied_outlined, '', 'status'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.more_vert, color: Colors.white),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEventInfoColumn(String value, String label) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(label, style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 10)),
       ],
     );
   }
 
+  Widget _buildEventInfoColumnWithIcon(IconData icon, String value, String label) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: Colors.white, size: 18),
+            if (value.isNotEmpty) const SizedBox(width: 4),
+            if (value.isNotEmpty) Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(label, style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 10)),
+      ],
+    );
+  }
+
+  Widget _buildAddEventButton() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.white.withOpacity(0.2)),
+              ),
+              child: const Icon(Icons.add, color: Colors.white, size: 30),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('add event', style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11)),
+      ],
+    );
+  }
 
   Future<void> _handleLogout() async {
     try {
       await _authService.logout();
-
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -343,94 +422,91 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = widget.user['name'] ?? 'User';
     final email = widget.user['email'] ?? 'No email';
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                CircleAvatar(
-                  radius: 40,
-                  backgroundColor: Colors.blue,
-                  child: Text(
-                    name[0].toUpperCase(),
-                    style: const TextStyle(fontSize: 32, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                Text(email, style: const TextStyle(color: Colors.grey)),
-              ],
+    return Container(
+      color: Colors.grey[100],
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SizedBox(height: 40),
+          CircleAvatar(
+            radius: 50,
+            backgroundColor: Colors.blue.shade700,
+            child: Text(
+              name.isNotEmpty ? name[0].toUpperCase() : 'U',
+              style: const TextStyle(fontSize: 40, color: Colors.white),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.settings, color: Colors.blue),
-            title: const Text('Settings'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              // Navigate to settings
-            },
+          const SizedBox(height: 16),
+          Center(child: Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 4),
+          Center(child: Text(email, style: const TextStyle(color: Colors.grey, fontSize: 16))),
+          const SizedBox(height: 32),
+          Card(
+            elevation: 2,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: ListTile(
+              leading: const Icon(Icons.settings_outlined, color: Colors.blue),
+              title: const Text('Settings'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {},
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('Logout', style: TextStyle(color: Colors.red)),
-            onTap: _handleLogout,
+          const SizedBox(height: 8),
+          Card(
+            elevation: 2,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: ListTile(
+              leading: const Icon(Icons.logout, color: Colors.red),
+              title: const Text('Logout', style: TextStyle(color: Colors.red)),
+              onTap: _handleLogout,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildBottomNav() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 32),
-      decoration: BoxDecoration(
-        color: Colors.grey[200],
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-      ),
-      child: SafeArea(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildNavItem(Icons.home, 0),
-            _buildNavItem(Icons.calendar_month, 1),
-            _buildNavItem(Icons.map, 2),
-            _buildNavItem(Icons.chat, 3),
-            _buildNavItem(Icons.person, 4),
-          ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+          child: Container(
+            height: 70,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              borderRadius: const BorderRadius.all(Radius.circular(24)),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildNavItem(Icons.home_filled, Icons.home_outlined, 0),
+                _buildNavItem(Icons.calendar_today, Icons.calendar_today_outlined, 1),
+                _buildNavItem(Icons.map, Icons.map_outlined, 2),
+                _buildNavItem(Icons.chat_bubble, Icons.chat_bubble_outline, 3),
+                _buildNavItem(Icons.person, Icons.person_outline, 4),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(IconData icon, int index) {
+  Widget _buildNavItem(IconData activeIcon, IconData inactiveIcon, int index) {
     final isSelected = _currentIndex == index;
-    return InkWell(
-      onTap: () => setState(() => _currentIndex = index),
-      borderRadius: BorderRadius.circular(25),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          size: 26,
-          color: Colors.black,
-        ),
+    return IconButton(
+      onPressed: () => setState(() => _currentIndex = index),
+      icon: Icon(
+        isSelected ? activeIcon : inactiveIcon,
+        size: 28,
+        color: Colors.white,
       ),
+      splashRadius: 25,
     );
   }
 }

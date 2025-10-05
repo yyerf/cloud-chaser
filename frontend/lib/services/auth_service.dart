@@ -30,18 +30,21 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final response = await _api.post('auth/login', {
-      'email': email,
-      'password': password,
-    });
+    try {
+      final response = await _api.post('auth/login', {
+        'email': email,
+        'password': password,
+      });
 
-    if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
       await _api.saveToken(data['data']['token']);
       return data['data']['user'];
-    } else {
-      final error = jsonDecode(response.body);
-      throw Exception(error['message'] ?? 'Login failed');
+    } catch (e) {
+      final error = e.toString();
+      if (error.contains('Session expired')) {
+        throw Exception('Incorrect credentials');
+      }
+      rethrow;
     }
   }
 
