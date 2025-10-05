@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../services/event_service.dart';
 import '../services/weather_service.dart';
+import '../services/gemini_service.dart';
 
 class CalendarScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -17,6 +18,7 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   final _eventService = EventService();
   final _weatherService = WeatherService();
+  final _geminiService = GeminiService();
   List<Map<String, dynamic>> _events = [];
   Map<DateTime, Map<String, dynamic>> _weatherData = {};
   List<Map<String, dynamic>> _aiSuggestions = [];
@@ -69,7 +71,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
       if (mounted) {
         setState(() {
-          _weatherData = weatherData;
+          // Normalize all dates to midnight
+          _weatherData = {};
+          weatherData.forEach((key, value) {
+            final normalizedKey = DateTime(key.year, key.month, key.day);
+            _weatherData[normalizedKey] = value;
+          });
           _isLoadingWeather = false;
         });
       }
@@ -130,6 +137,187 @@ class _CalendarScreenState extends State<CalendarScreen> {
       default:
         return Colors.grey;
     }
+  }
+
+  IconData _getWeatherIcon(Map<String, dynamic>? weather) {
+    if (weather == null) return Icons.cloud;
+
+    final condition = (weather['condition'] ?? weather['weather_condition'] ?? '').toString().toLowerCase();
+    final rain = weather['precipitation_probability'] ?? 0;
+    final windSpeed = weather['wind_speed'] ?? 0;
+
+    if (rain > 60) return Icons.umbrella;
+    if (windSpeed > 30) return Icons.air;
+    if (condition.contains('clear') || condition.contains('sunny')) return Icons.wb_sunny;
+    if (condition.contains('rain')) return Icons.umbrella;
+    if (condition.contains('cloud')) return Icons.cloud;
+    if (condition.contains('storm')) return Icons.thunderstorm;
+    return Icons.wb_cloudy;
+  }
+
+  void _showWeatherDetailsDialog(DateTime date) {
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final weather = _weatherData[normalizedDate];
+
+    if (weather == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No weather data for ${DateFormat('MMM dd').format(date)}'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final temp = weather['temperature'] ?? 0;
+    final humidity = weather['humidity'] ?? 0;
+    final precipitation = weather['precipitation_probability'] ?? 0;
+    final windSpeed = weather['wind_speed'] ?? 0;
+    final condition = weather['condition'] ?? weather['weather_condition'] ?? 'Unknown';
+
+    String aiAdvice = '';
+    bool isLoadingAdvice = true;
+
+    showDialog(
+      context: context,
+      builder: (context) => Theme(
+        data: _getDialogTheme(context),
+        child: StatefulBuilder(
+          builder: (context, setState) {
+            // Auto-fetch AI advice when dialog opens
+            if (isLoadingAdvice && aiAdvice.isEmpty) {
+              _geminiService.getEventPrecautionaryAdvice(
+                activityType: 'outdoor',
+                weather: weather,
+                location: _location,
+                eventTitle: 'Event on ${DateFormat('MMM dd').format(date)}',
+                eventDescription: 'Weather forecast analysis',
+              ).then((advice) {
+                setState(() {
+                  aiAdvice = advice;
+                  isLoadingAdvice = false;
+                });
+              }).catchError((e) {
+                setState(() {
+                  aiAdvice = '⚠️ Unable to generate advice';
+                  isLoadingAdvice = false;
+                });
+              });
+            }
+
+            return AlertDialog(
+              title: Row(
+                children: [
+                  Icon(_getWeatherIcon(weather), color: Colors.white, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Weather Forecast', style: TextStyle(fontSize: 18)),
+                        Text(
+                          DateFormat('MMM dd, yyyy').format(date),
+                          style: const TextStyle(fontSize: 14, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(_getWeatherIcon(weather), color: Colors.white70, size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              condition.toString(),
+                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildWeatherRow(Icons.thermostat, 'Temperature', '${temp.toStringAsFixed(1)}°C'),
+                    const SizedBox(height: 12),
+                    _buildWeatherRow(Icons.water_drop, 'Humidity', '${humidity.toStringAsFixed(0)}%'),
+                    const SizedBox(height: 12),
+                    _buildWeatherRow(Icons.umbrella, 'Precipitation', '${precipitation.toStringAsFixed(0)}%'),
+                    const SizedBox(height: 12),
+                    _buildWeatherRow(Icons.air, 'Wind Speed', '${windSpeed.toStringAsFixed(1)} km/h'),
+                    const SizedBox(height: 16),
+                    const Divider(color: Colors.white24),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(Icons.psychology, color: Colors.purpleAccent, size: 20),
+                        const SizedBox(width: 8),
+                        const Text('AI Safety Advice', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purpleAccent, fontSize: 16)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (isLoadingAdvice)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: CircularProgressIndicator(color: Colors.purpleAccent),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.purple.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.purple.withOpacity(0.5)),
+                        ),
+                        child: Text(
+                          aiAdvice,
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.white70, size: 20),
+        const SizedBox(width: 12),
+        Text(
+          '$label: ',
+          style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 14),
+        ),
+        Text(
+          value,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+        ),
+      ],
+    );
   }
 
   ThemeData _getDialogTheme(BuildContext context) {
@@ -201,6 +389,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     String activityType = 'outdoor';
     String safetyLevel = '';
     bool showSuggestions = false;
+    String aiAdvice = '';
+    bool isLoadingAdvice = false;
     List<Map<String, dynamic>> availableUsers = [];
     List<int> selectedUserIds = [];
 
@@ -314,6 +504,66 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: selectedDate != null ? () async {
+                      final weather = _weatherData[DateTime(selectedDate!.year, selectedDate!.month, selectedDate!.day)];
+                      if (weather == null) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(content: Text('No weather data available'), backgroundColor: Colors.orange),
+                        );
+                        return;
+                      }
+
+                      setDialogState(() => isLoadingAdvice = true);
+                      try {
+                        final advice = await _geminiService.getEventPrecautionaryAdvice(
+                          activityType: activityType,
+                          weather: weather,
+                          location: locationController.text,
+                          eventTitle: titleController.text,
+                          eventDescription: descriptionController.text,
+                        );
+                        setDialogState(() {
+                          aiAdvice = advice;
+                          isLoadingAdvice = false;
+                        });
+                      } catch (e) {
+                        setDialogState(() => isLoadingAdvice = false);
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          SnackBar(content: Text('Failed to get advice: $e'), backgroundColor: Colors.red),
+                        );
+                      }
+                    } : null,
+                    icon: isLoadingAdvice ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.psychology),
+                    label: const Text('Get AI Safety Advice'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                  ),
+                  if (aiAdvice.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.purple.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.purple.withOpacity(0.5)),
+                      ),
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.psychology, color: Colors.purpleAccent, size: 20),
+                              SizedBox(width: 8),
+                              Text('AI Safety Advice', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purpleAccent)),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(aiAdvice, style: const TextStyle(color: Colors.white, fontSize: 13)),
                         ],
                       ),
                     ),
@@ -817,6 +1067,62 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }).toList();
   }
 
+  Widget _buildCalendarCell(DateTime day, Map<String, dynamic>? weather, bool isSelected, bool isToday) {
+    final hasEvents = _getEventsForDay(day).isNotEmpty;
+    final weatherIcon = weather != null ? _getWeatherIcon(weather) : null;
+
+    return Container(
+      margin: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? const Color(0xFF4A90A4)
+            : isToday
+                ? const Color(0xFF4A90A4).withOpacity(0.5)
+                : null,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${day.day}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (hasEvents)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    width: 4,
+                    height: 4,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF66FFB2),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (weatherIcon != null)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Icon(
+                weatherIcon,
+                color: Colors.white.withOpacity(0.8),
+                size: 14,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -915,12 +1221,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
               eventLoader: _getEventsForDay,
               startingDayOfWeek: StartingDayOfWeek.monday,
               onDaySelected: (selectedDay, focusedDay) {
-                if (!isSameDay(_selectedDate, selectedDay)) {
-                  setState(() {
-                    _selectedDate = selectedDay;
-                    _focusedDay = focusedDay;
-                  });
-                }
+                setState(() {
+                  _selectedDate = selectedDay;
+                  _focusedDay = focusedDay;
+                });
+                _showWeatherDetailsDialog(selectedDay);
               },
               onFormatChanged: (format) {
                 if (_calendarFormat != format) {
@@ -928,8 +1233,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 }
               },
               onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+              calendarBuilders: CalendarBuilders(
+                defaultBuilder: (context, day, focusedDay) {
+                  final normalizedDay = DateTime(day.year, day.month, day.day);
+                  final weather = _weatherData[normalizedDay];
+                  return _buildCalendarCell(day, weather, false, false);
+                },
+                selectedBuilder: (context, day, focusedDay) {
+                  final normalizedDay = DateTime(day.year, day.month, day.day);
+                  final weather = _weatherData[normalizedDay];
+                  return _buildCalendarCell(day, weather, true, false);
+                },
+                todayBuilder: (context, day, focusedDay) {
+                  final normalizedDay = DateTime(day.year, day.month, day.day);
+                  final weather = _weatherData[normalizedDay];
+                  return _buildCalendarCell(day, weather, false, true);
+                },
+              ),
               daysOfWeekHeight: 30,
-              rowHeight: 40,
+              rowHeight: 48,
               calendarStyle: CalendarStyle(
                 cellMargin: const EdgeInsets.all(4),
                 defaultTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
