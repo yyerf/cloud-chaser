@@ -5,9 +5,11 @@ use App\Http\Controllers\ComfortProfileController;
 use App\Http\Controllers\DateProposalController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WeatherController;
 use App\Services\MLModelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Log;
 
 /*
 |--------------------------------------------------------------------------
@@ -78,6 +80,15 @@ Route::middleware('auth:sanctum')->group(function () {
     // Voting on date proposals (all authenticated users can vote)
     Route::post('/date-proposals/{proposalId}/vote', [DateProposalController::class, 'vote'])->middleware('audit');
 
+    // Weather routes with ML predictions
+    Route::prefix('weather')->group(function () {
+        // Get current weather with ML risk prediction
+        Route::get('/current', [WeatherController::class, 'getCurrentWeatherWithPrediction']);
+
+        // Get forecast with ML predictions
+        Route::get('/forecast', [WeatherController::class, 'getForecastWithPredictions']);
+    });
+
     // ML Model Prediction routes
     Route::prefix('ml')->group(function () {
         // General prediction endpoint
@@ -93,12 +104,30 @@ Route::middleware('auth:sanctum')->group(function () {
 
                 return response()->json([
                     'success' => true,
-                    'prediction' => $prediction,
+                    'data' => $prediction,
                 ]);
-            } catch (\Exception $e) {
+            } catch (\Symfony\Component\Process\Exception\ProcessFailedException $e) {
+                Log::error('ML Prediction Process Failed', [
+                    'features' => $validated['features'],
+                    'error' => $e->getMessage()
+                ]);
+                
                 return response()->json([
                     'success' => false,
-                    'error' => 'Prediction failed: ' . $e->getMessage(),
+                    'error' => 'ML service unavailable',
+                    'message' => 'The prediction service is temporarily unavailable. Please try again later.',
+                    'details' => config('app.debug') ? $e->getMessage() : null
+                ], 503);
+            } catch (\Exception $e) {
+                Log::error('ML Prediction Failed', [
+                    'features' => $validated['features'],
+                    'error' => $e->getMessage()
+                ]);
+                
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Prediction failed',
+                    'message' => $e->getMessage(),
                 ], 500);
             }
         });
@@ -106,9 +135,9 @@ Route::middleware('auth:sanctum')->group(function () {
         // Event risk score endpoint
         Route::post('/event-risk', function (Request $request) {
             $validated = $request->validate([
-                'temperature' => 'required|numeric',
+                'temperature' => 'required|numeric|between:-50,60',
                 'humidity' => 'required|numeric|min:0|max:100',
-                'wind_speed' => 'required|numeric|min:0',
+                'wind_speed' => 'required|numeric|min:0|max:200',
             ]);
 
             try {
@@ -119,15 +148,53 @@ Route::middleware('auth:sanctum')->group(function () {
                     $validated['wind_speed']
                 );
 
+                // Determine safety level
+                if ($riskScore < 0.3) {
+                    $safetyLevel = 'safe';
+                    $recommendation = 'Excellent conditions for outdoor events';
+                } elseif ($riskScore < 0.6) {
+                    $safetyLevel = 'caution';
+                    $recommendation = 'Acceptable but monitor weather conditions';
+                } else {
+                    $safetyLevel = 'unsafe';
+                    $recommendation = 'Not recommended for outdoor events';
+                }
+
                 return response()->json([
                     'success' => true,
-                    'risk_score' => $riskScore,
-                    'safety_level' => $riskScore < 0.3 ? 'safe' : ($riskScore < 0.6 ? 'caution' : 'unsafe'),
+                    'data' => [
+                        'risk_score' => round($riskScore, 4),
+                        'safety_level' => $safetyLevel,
+                        'recommendation' => $recommendation,
+                        'input' => [
+                            'temperature' => $validated['temperature'],
+                            'humidity' => $validated['humidity'],
+                            'wind_speed' => $validated['wind_speed'],
+                        ],
+                    ],
                 ]);
-            } catch (\Exception $e) {
+            } catch (\Symfony\Component\Process\Exception\ProcessFailedException $e) {
+                Log::error('Event Risk Process Failed', [
+                    'input' => $validated,
+                    'error' => $e->getMessage()
+                ]);
+                
                 return response()->json([
                     'success' => false,
-                    'error' => 'Risk calculation failed: ' . $e->getMessage(),
+                    'error' => 'ML service unavailable',
+                    'message' => 'Risk assessment service is temporarily unavailable.',
+                    'details' => config('app.debug') ? $e->getMessage() : null
+                ], 503);
+            } catch (\Exception $e) {
+                Log::error('Event Risk Calculation Failed', [
+                    'input' => $validated,
+                    'error' => $e->getMessage()
+                ]);
+                
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Risk calculation failed',
+                    'message' => $e->getMessage(),
                 ], 500);
             }
         });
@@ -135,11 +202,11 @@ Route::middleware('auth:sanctum')->group(function () {
         // Optimized dates endpoint
         Route::post('/optimize-dates', function (Request $request) {
             $validated = $request->validate([
-                'weather_data' => 'required|array',
+                'weather_data' => 'required|array|min:1',
                 'weather_data.*.date' => 'required|date',
-                'weather_data.*.temperature' => 'required|numeric',
+                'weather_data.*.temperature' => 'required|numeric|between:-50,60',
                 'weather_data.*.humidity' => 'required|numeric|min:0|max:100',
-                'weather_data.*.wind_speed' => 'required|numeric|min:0',
+                'weather_data.*.wind_speed' => 'required|numeric|min:0|max:200',
             ]);
 
             try {
@@ -159,12 +226,34 @@ Route::middleware('auth:sanctum')->group(function () {
 
                 return response()->json([
                     'success' => true,
-                    'optimized_dates' => $optimizedDates,
+                    'data' => [
+                        'optimized_dates' => $optimizedDates,
+                        'count' => count($optimizedDates),
+                        'best_date' => $optimizedDates[0] ?? null,
+                    ],
                 ]);
-            } catch (\Exception $e) {
+            } catch (\Symfony\Component\Process\Exception\ProcessFailedException $e) {
+                Log::error('Date Optimization Process Failed', [
+                    'weather_data_count' => count($validated['weather_data']),
+                    'error' => $e->getMessage()
+                ]);
+                
                 return response()->json([
                     'success' => false,
-                    'error' => 'Date optimization failed: ' . $e->getMessage(),
+                    'error' => 'ML service unavailable',
+                    'message' => 'Date optimization service is temporarily unavailable.',
+                    'details' => config('app.debug') ? $e->getMessage() : null
+                ], 503);
+            } catch (\Exception $e) {
+                Log::error('Date Optimization Failed', [
+                    'weather_data_count' => count($validated['weather_data']),
+                    'error' => $e->getMessage()
+                ]);
+                
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Date optimization failed',
+                    'message' => $e->getMessage(),
                 ], 500);
             }
         });

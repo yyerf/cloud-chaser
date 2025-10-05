@@ -19,7 +19,8 @@
       "Bash(find:*)",
       "Bash(cat:*)",
       "Bash(taskkill:*)",
-      "Bash(flutter clean:*)"
+      "Bash(flutter clean:*)",
+      "Bash(dir:*)"
     ],
     "deny": [],
     "ask": []

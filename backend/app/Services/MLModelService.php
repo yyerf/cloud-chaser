@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Symfony\Component\Process\Process;
 use Symfony\Component\Process\Exception\ProcessFailedException;
+use Illuminate\Support\Facades\Log;
 
 class MLModelService
 {
@@ -13,45 +14,161 @@ class MLModelService
      * @param array $features Input features for the model
      * @return array Prediction results from the model
      * @throws ProcessFailedException
+     * @throws \RuntimeException
      */
     public function predict(array $features): array
     {
-        $scriptPath = storage_path('app/scripts/predict.py');
-        
+        $scriptPath = $this->getScriptPath();
+        $pythonCmd = $this->getPythonCommand();
+
         // Prepare input data for Python script
         $inputData = [
             'features' => $features
         ];
-        
+
+        // Log prediction attempt
+        Log::info('ML Prediction Request', [
+            'features' => $features,
+            'python_cmd' => $pythonCmd,
+            'script_path' => $scriptPath
+        ]);
+
         // Create process to run Python script
         $process = new Process([
-            'python3',
+            $pythonCmd,
             $scriptPath,
             json_encode($inputData)
         ]);
-        
-        // Set timeout (30 seconds)
+
+        // Set timeout (30 seconds) and working directory
         $process->setTimeout(30);
+        $process->setWorkingDirectory(storage_path());
+
+        try {
+            // Run the process
+            $process->run();
+
+            // Check if process was successful
+            if (!$process->isSuccessful()) {
+                $errorOutput = $process->getErrorOutput();
+                $output = $process->getOutput();
+                
+                Log::error('ML Prediction Failed', [
+                    'error' => $errorOutput,
+                    'output' => $output,
+                    'exit_code' => $process->getExitCode()
+                ]);
+                
+                throw new ProcessFailedException($process);
+            }
+
+            // Get output from Python script
+            $output = $process->getOutput();
+
+            // Decode JSON response
+            $result = json_decode($output, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                Log::error('Failed to decode Python output', [
+                    'output' => $output,
+                    'json_error' => json_last_error_msg()
+                ]);
+                throw new \RuntimeException('Failed to decode Python script output: ' . json_last_error_msg());
+            }
+
+            // Check if prediction was successful
+            if (isset($result['success']) && $result['success'] === false) {
+                Log::error('Python script returned error', ['result' => $result]);
+                throw new \RuntimeException($result['message'] ?? $result['error'] ?? 'Prediction failed');
+            }
+
+            // Log successful prediction
+            Log::info('ML Prediction Success', [
+                'risk_score' => $result['risk_score'] ?? null,
+                'safety_level' => $result['safety_level'] ?? null
+            ]);
+
+            return $result;
+
+        } catch (ProcessFailedException $e) {
+            // Log the failure
+            Log::error('Process execution failed', [
+                'exception' => $e->getMessage(),
+                'process_output' => $process->getOutput(),
+                'process_error' => $process->getErrorOutput()
+            ]);
+            throw $e;
+        }
+    }
+
+    /**
+     * Get the path to the Python prediction script
+     *
+     * @return string Path to predict.py
+     * @throws \RuntimeException
+     */
+    private function getScriptPath(): string
+    {
+        $scriptPath = storage_path('app/scripts/predict.py');
         
-        // Run the process
-        $process->run();
-        
-        // Check if process was successful
-        if (!$process->isSuccessful()) {
-            throw new ProcessFailedException($process);
+        if (!file_exists($scriptPath)) {
+            Log::error('Python script not found', ['path' => $scriptPath]);
+            throw new \RuntimeException("Python script not found at: {$scriptPath}");
         }
         
-        // Get output from Python script
-        $output = $process->getOutput();
+        return $scriptPath;
+    }
+
+    /**
+     * Get the appropriate Python command for the current OS and environment
+     *
+     * @return string Python command
+     */
+    private function getPythonCommand(): string
+    {
+        // Check if we're on VPS (production environment)
+        $isProduction = app()->environment('production');
         
-        // Decode JSON response
-        $result = json_decode($output, true);
-        
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \RuntimeException('Failed to decode Python script output: ' . json_last_error_msg());
+        // On production/VPS, use python3
+        if ($isProduction || PHP_OS_FAMILY !== 'Windows') {
+            // Try to find python3
+            $pythonPaths = [
+                '/usr/bin/python3',
+                '/usr/local/bin/python3',
+                'python3'
+            ];
+            
+            foreach ($pythonPaths as $path) {
+                if ($this->commandExists($path)) {
+                    return $path;
+                }
+            }
+        }
+
+        // On Windows development, use python
+        if (PHP_OS_FAMILY === 'Windows') {
+            return 'python';
+        }
+
+        // Fallback
+        return 'python3';
+    }
+
+    /**
+     * Check if a command exists
+     *
+     * @param string $command Command to check
+     * @return bool
+     */
+    private function commandExists(string $command): bool
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            $output = shell_exec("where {$command} 2>nul");
+        } else {
+            $output = shell_exec("which {$command} 2>/dev/null");
         }
         
-        return $result;
+        return !empty($output);
     }
 
     /**

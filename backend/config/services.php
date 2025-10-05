@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'weatherapi' => [
+        'api_key' => env('WEATHERAPI_KEY'),
+    ],
+
 ];
