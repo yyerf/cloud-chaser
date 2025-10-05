@@ -17,13 +17,19 @@ touch database/database.sqlite
 chmod 664 database/database.sqlite
 chmod 775 database
 
-# 3. Now clear the cache (should work now)
+# 3. Run migrations to create tables (including cache table)
+php artisan migrate --force
+
+# 4. Now clear the cache (should work now)
 php artisan cache:clear
 
-# 4. Clear route cache
+# 5. Clear route cache
 php artisan route:clear
 
-# 5. Verify routes exist
+# 6. Clear config cache
+php artisan config:clear
+
+# 7. Verify routes exist
 php artisan route:list | grep users
 ```
 
@@ -48,14 +54,15 @@ curl -X GET https://api.diapana.dev/api/users \
 Copy and paste this entire block:
 
 ```bash
-# Fix database and clear caches
+# Fix database, run migrations, and clear caches
 touch database/database.sqlite && \
 chmod 664 database/database.sqlite && \
 chmod 775 database && \
-php artisan cache:clear && \
-php artisan route:clear && \
+php artisan migrate --force && \
 php artisan config:clear && \
-echo "✅ Caches cleared successfully!" && \
+php artisan route:clear && \
+php artisan cache:clear && \
+echo "✅ All caches cleared successfully!" && \
 echo "📋 Checking routes:" && \
 php artisan route:list | grep users
 ```

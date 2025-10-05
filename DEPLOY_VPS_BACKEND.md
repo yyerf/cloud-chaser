@@ -35,6 +35,9 @@ touch database/database.sqlite
 # Set permissions
 chmod 664 database/database.sqlite
 chmod 775 database
+
+# Run migrations to create cache table
+php artisan migrate --force
 ```
 
 **Then clear the caches:**
@@ -46,7 +49,7 @@ php artisan cache:clear
 
 **All-in-one command:**
 ```bash
-touch database/database.sqlite && chmod 664 database/database.sqlite && chmod 775 database && php artisan cache:clear && php artisan route:clear && php artisan config:clear
+touch database/database.sqlite && chmod 664 database/database.sqlite && chmod 775 database && php artisan migrate --force && php artisan config:clear && php artisan route:clear && php artisan cache:clear
 ```
 
 ### Step 6: Verify Routes Exist
