@@ -1,0 +1,272 @@
+name: CloudChaser CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  FLUTTER_VERSION: '3.8.0'
+  PHP_VERSION: '8.2'
+
+jobs:
+  # =====================================
+  # Backend Tests (Laravel)
+  # =====================================
+  backend-tests:
+    name: Backend Tests (PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        php-version: ['8.2', '8.3']
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, xml, ctype, json, pdo, sqlite, pdo_sqlite
+          coverage: xdebug
+      
+      - name: Install Composer dependencies
+        working-directory: ./backend
+        run: composer install --prefer-dist --no-interaction --no-progress
+      
+      - name: Copy .env file
+        working-directory: ./backend
+        run: cp .env.example .env
+      
+      - name: Generate application key
+        working-directory: ./backend
+        run: php artisan key:generate
+      
+      - name: Create SQLite database
+        working-directory: ./backend
+        run: touch database/database.sqlite
+      
+      - name: Run migrations
+        working-directory: ./backend
+        run: php artisan migrate --force
+      
+      - name: Run tests with coverage
+        working-directory: ./backend
+        run: php artisan test --coverage --min=80
+      
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./backend/coverage.xml
+          flags: backend
+          name: backend-coverage
+  
+  # =====================================
+  # Backend Code Quality
+  # =====================================
+  backend-quality:
+    name: Backend Code Quality
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: phpcs, phpstan
+      
+      - name: Install Composer dependencies
+        working-directory: ./backend
+        run: composer install --prefer-dist --no-interaction
+      
+      - name: Run PHP CodeSniffer
+        working-directory: ./backend
+        run: ./vendor/bin/phpcs --standard=PSR12 app/
+        continue-on-error: true
+      
+      - name: Run PHPStan
+        working-directory: ./backend
+        run: ./vendor/bin/phpstan analyse app/ --level=5
+        continue-on-error: true
+  
+  # =====================================
+  # Frontend Tests (Flutter)
+  # =====================================
+  frontend-tests:
+    name: Frontend Tests (Flutter)
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+      
+      - name: Get Flutter dependencies
+        working-directory: ./frontend
+        run: flutter pub get
+      
+      - name: Analyze Flutter code
+        working-directory: ./frontend
+        run: flutter analyze
+      
+      - name: Run Flutter tests
+        working-directory: ./frontend
+        run: flutter test --coverage
+      
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./frontend/coverage/lcov.info
+          flags: frontend
+          name: frontend-coverage
+  
+  # =====================================
+  # Frontend Build (Android)
+  # =====================================
+  android-build:
+    name: Android Build
+    runs-on: ubuntu-latest
+    needs: frontend-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+      
+      - name: Setup Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      
+      - name: Get Flutter dependencies
+        working-directory: ./frontend
+        run: flutter pub get
+      
+      - name: Build Android APK
+        working-directory: ./frontend
+        run: flutter build apk --release
+      
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: android-release
+          path: frontend/build/app/outputs/flutter-apk/app-release.apk
+  
+  # =====================================
+  # Frontend Build (Web)
+  # =====================================
+  web-build:
+    name: Web Build
+    runs-on: ubuntu-latest
+    needs: frontend-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+      
+      - name: Get Flutter dependencies
+        working-directory: ./frontend
+        run: flutter pub get
+      
+      - name: Build Web
+        working-directory: ./frontend
+        run: flutter build web --release
+      
+      - name: Upload Web artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: web-release
+          path: frontend/build/web/
+  
+  # =====================================
+  # Security Scan
+  # =====================================
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+      
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
+  
+  # =====================================
+  # Deployment (Production)
+  # =====================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, android-build, web-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://api.cloudchaser.app
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Deploy Backend
+        run: |
+          echo "🚀 Deploying backend to production..."
+          # Add your deployment script here
+          # e.g., SSH to VPS, pull latest code, run migrations
+      
+      - name: Deploy Frontend
+        run: |
+          echo "🚀 Deploying frontend to production..."
+          # Add your deployment script here
+          # e.g., Upload to hosting service
+      
+      - name: Notify Deployment Success
+        run: |
+          echo "✅ Deployment completed successfully!"
+          # Add notification logic (Slack, email, etc.)
+
+# =====================================
+# Workflow Summary
+# =====================================
+# This workflow:
+# 1. Runs backend tests on PHP 8.2 and 8.3
+# 2. Checks code quality with PHPStan and PHPCS
+# 3. Runs Flutter tests with coverage
+# 4. Builds Android APK and Web artifacts on main branch
+# 5. Runs security scans with Trivy
+# 6. Deploys to production (when configured)

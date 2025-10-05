@@ -100,12 +100,12 @@ class WeatherService {
           // Transform backend response to match frontend format
           final results = optimizedDates.map((item) {
             final riskScore = (item['risk_score'] as num).toDouble();
-            
+
             // Calculate confidence (70-95% range, never 100%)
             // Lower risk = higher confidence, but cap at 95% for realism
             final baseConfidence = (1.0 - riskScore) * 85 + 10; // Range: 10-95%
             final confidence = baseConfidence.clamp(10.0, 95.0).round();
-            
+
             // Calculate suitability score (0-10 scale)
             final suitability = ((1.0 - riskScore) * 10).clamp(0.0, 9.5);
             final suitabilityRating = suitability.toStringAsFixed(1);
@@ -254,7 +254,7 @@ class WeatherService {
       // Lower risk = higher confidence, but cap at 95% for realism
       final baseConfidence = (1.0 - risk) * 85 + 10; // Range: 10-95%
       final confidence = baseConfidence.clamp(10.0, 95.0).round();
-      
+
       // Calculate suitability score (0-10 scale)
       final suitability = ((1.0 - risk) * 10).clamp(0.0, 9.5);
       final suitabilityRating = suitability.toStringAsFixed(1);
@@ -270,7 +270,9 @@ class WeatherService {
     }).toList();
 
     // Sort by confidence (highest first)
-    results.sort((a, b) => (b['confidence'] as int).compareTo(a['confidence'] as int));
+    results.sort(
+      (a, b) => (b['confidence'] as int).compareTo(a['confidence'] as int),
+    );
 
     return results;
   }

@@ -769,14 +769,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ..._aiSuggestions.map((suggestion) {
                             final date = DateTime.parse(suggestion['date']);
                             final confidence = suggestion['confidence'] ?? 85;
-                            final suitability = suggestion['suitability'] ?? '8.5';
-                            final riskLevel = suggestion['risk_level'] ?? 'safe';
-                            
+                            final suitability =
+                                suggestion['suitability'] ?? '8.5';
+                            final riskLevel =
+                                suggestion['risk_level'] ?? 'safe';
+
                             // Determine color based on risk level
                             Color cardColor;
                             Color badgeColor;
                             String badgeText;
-                            
+
                             if (riskLevel == 'safe') {
                               cardColor = Colors.green.withOpacity(0.2);
                               badgeColor = Colors.greenAccent;
@@ -790,7 +792,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               badgeColor = Colors.redAccent;
                               badgeText = 'Not Ideal';
                             }
-                            
+
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 4),
                               child: InkWell(
@@ -824,7 +826,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
@@ -849,8 +852,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                               vertical: 2,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: badgeColor.withOpacity(0.3),
-                                              borderRadius: BorderRadius.circular(6),
+                                              color: badgeColor.withOpacity(
+                                                0.3,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                             ),
                                             child: Text(
                                               badgeText,
@@ -875,7 +881,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                           Text(
                                             'Confidence: $confidence%',
                                             style: TextStyle(
-                                              color: Colors.white.withOpacity(0.9),
+                                              color: Colors.white.withOpacity(
+                                                0.9,
+                                              ),
                                               fontSize: 12,
                                             ),
                                           ),
@@ -889,7 +897,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                           Text(
                                             'Rating: $suitability/10',
                                             style: TextStyle(
-                                              color: Colors.white.withOpacity(0.9),
+                                              color: Colors.white.withOpacity(
+                                                0.9,
+                                              ),
                                               fontSize: 12,
                                             ),
                                           ),
@@ -1769,7 +1779,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final status = event['status'] ?? 'draft';
     final participantsCount = event['participants_count'] ?? 0;
     final locationName = event['location']?['name'] ?? 'Unknown Location';
-    final finalDate = event['final_date'];
+    // final finalDate = event['final_date']; // TODO: Use for finalized event display
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
