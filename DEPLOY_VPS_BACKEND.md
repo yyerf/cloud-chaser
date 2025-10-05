@@ -26,10 +26,27 @@ composer install --no-dev --optimize-autoloader
 ```
 
 ### Step 5: Clear Laravel Cache
+
+**First, create the SQLite database file if it doesn't exist:**
+```bash
+# Create database file
+touch database/database.sqlite
+
+# Set permissions
+chmod 664 database/database.sqlite
+chmod 775 database
+```
+
+**Then clear the caches:**
 ```bash
 php artisan config:clear
 php artisan route:clear
 php artisan cache:clear
+```
+
+**All-in-one command:**
+```bash
+touch database/database.sqlite && chmod 664 database/database.sqlite && chmod 775 database && php artisan cache:clear && php artisan route:clear && php artisan config:clear
 ```
 
 ### Step 6: Verify Routes Exist
