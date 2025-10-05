@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
+import '../services/api_service.dart';
 import '../services/event_service.dart';
 import '../services/weather_service.dart';
 import '../services/gemini_service.dart';
@@ -35,6 +36,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void initState() {
     super.initState();
+    print('🌐 API Base URL: ${ApiService.baseUrl}');
+    print('📍 Location: $_location ($_lat, $_lng)');
     _loadEvents();
     _loadWeatherData();
   }
@@ -803,14 +806,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       endTime: endTime,
                     );
 
+                    print('✅ Event created: ${eventData['uuid']}');
+                    print('📋 Adding ${selectedUserIds.length} participants...');
+
                     if (selectedUserIds.isNotEmpty) {
+                      int successCount = 0;
+                      int failCount = 0;
+                      
                       for (final userId in selectedUserIds) {
                         try {
                           await _eventService.addParticipant(eventData['uuid'], userId);
+                          successCount++;
+                          print('✅ Added participant $userId ($successCount/${selectedUserIds.length})');
                         } catch (e) {
-                          // Continue
+                          failCount++;
+                          print('❌ Failed to add participant $userId: $e');
+                          // Continue with other participants
                         }
                       }
+                      
+                      print('📊 Participants: $successCount added, $failCount failed');
                     }
 
                     Navigator.pop(dialogContext);

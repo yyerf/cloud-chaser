@@ -83,13 +83,25 @@ class EventService {
   }
 
   Future<void> addParticipant(String eventUuid, int userId) async {
-    final response = await _apiService.post(
-      'events/$eventUuid/participants',
-      {'user_id': userId},
-    );
+    try {
+      print('🔵 Adding participant: eventUuid=$eventUuid, userId=$userId');
+      print('🔵 API URL: ${ApiService.baseUrl}/events/$eventUuid/participants');
+      
+      final response = await _apiService.post(
+        'events/$eventUuid/participants',
+        {'user_id': userId},
+      );
 
-    if (response.statusCode != 201) {
-      throw Exception('Failed to add participant');
+      print('🔵 Response: ${response.statusCode} - ${response.body}');
+
+      if (response.statusCode != 201) {
+        throw Exception('Failed to add participant: ${response.body}');
+      }
+      
+      print('✅ Participant added successfully');
+    } catch (e) {
+      print('❌ Error adding participant: $e');
+      rethrow;
     }
   }
 

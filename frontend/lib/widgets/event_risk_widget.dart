@@ -52,11 +52,11 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
         setState(() {
           _riskScore = result['risk_score'];
           _safetyLevel = result['safety_level'];
-          
+
           // Get detailed info
           final safetyInfo = _mlService.getSafetyInfo(_riskScore!);
           _recommendation = safetyInfo['description'];
-          
+
           _isLoading = false;
         });
       }
@@ -72,7 +72,7 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
 
   Color _getSafetyColor() {
     if (_safetyLevel == null) return Colors.grey;
-    
+
     switch (_safetyLevel!.toLowerCase()) {
       case 'safe':
         return Colors.green;
@@ -87,7 +87,7 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
 
   IconData _getSafetyIcon() {
     if (_safetyLevel == null) return Icons.help_outline;
-    
+
     switch (_safetyLevel!.toLowerCase()) {
       case 'safe':
         return Icons.check_circle;
@@ -158,19 +158,12 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
         decoration: BoxDecoration(
           color: _getSafetyColor().withOpacity(0.2),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: _getSafetyColor(),
-            width: 1,
-          ),
+          border: Border.all(color: _getSafetyColor(), width: 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              _getSafetyIcon(),
-              size: 14,
-              color: _getSafetyColor(),
-            ),
+            Icon(_getSafetyIcon(), size: 14, color: _getSafetyColor()),
             const SizedBox(width: 4),
             Text(
               _safetyLevel?.toUpperCase() ?? 'N/A',
@@ -188,7 +181,7 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
 
   Widget _buildFullWidget() {
     final color = _getSafetyColor();
-    
+
     return Card(
       elevation: 2,
       color: color.withOpacity(0.1),
@@ -203,11 +196,7 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
           children: [
             Row(
               children: [
-                Icon(
-                  _getSafetyIcon(),
-                  size: 32,
-                  color: color,
-                ),
+                Icon(_getSafetyIcon(), size: 32, color: color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -262,10 +251,7 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
                 Expanded(
                   child: Text(
                     _recommendation,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade800,
-                    ),
+                    style: TextStyle(fontSize: 14, color: Colors.grey.shade800),
                   ),
                 ),
               ],
@@ -308,23 +294,16 @@ class _EventRiskWidgetState extends State<EventRiskWidget> {
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
         ),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 10,
-            color: Colors.grey.shade600,
-          ),
+          style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
         ),
       ],
     );
   }
 }
-
 
 /// Simple risk indicator badge for inline display
 class RiskBadge extends StatelessWidget {
