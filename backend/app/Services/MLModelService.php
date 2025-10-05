@@ -181,11 +181,69 @@ class MLModelService
      */
     public function getEventRiskScore(float $temperature, float $humidity, float $windSpeed): float
     {
-        $features = [$temperature, $humidity, $windSpeed];
+        // Check if ML model exists
+        try {
+            $scriptPath = $this->getScriptPath();
+            
+            // If model exists, use ML prediction
+            $features = [$temperature, $humidity, $windSpeed];
+            $prediction = $this->predict($features);
+            return $prediction['risk_score'] ?? 0.0;
+            
+        } catch (\RuntimeException $e) {
+            // Model not found - use heuristic calculation
+            Log::info('Using heuristic risk calculation (model not available)', [
+                'temperature' => $temperature,
+                'humidity' => $humidity,
+                'wind_speed' => $windSpeed
+            ]);
+            
+            return $this->calculateHeuristicRisk($temperature, $humidity, $windSpeed);
+        }
+    }
+
+    /**
+     * Calculate risk score using weather-based heuristics
+     * This is used as a fallback when ML model is not available
+     *
+     * @param float $temperature Temperature in Celsius
+     * @param float $humidity Humidity percentage
+     * @param float $windSpeed Wind speed in km/h
+     * @return float Risk score (0-1)
+     */
+    private function calculateHeuristicRisk(float $temperature, float $humidity, float $windSpeed): float
+    {
+        $risk = 0.0;
         
-        $prediction = $this->predict($features);
+        // High temperature increases event risk (heat stress, equipment issues)
+        if ($temperature > 35) {
+            $risk += 0.4;
+        } elseif ($temperature > 30) {
+            $risk += 0.2;
+        } elseif ($temperature < 10) {
+            // Very cold also increases risk
+            $risk += 0.15;
+        }
         
-        return $prediction['risk_score'] ?? 0.0;
+        // Low humidity increases risk (fire danger, respiratory issues)
+        if ($humidity < 30) {
+            $risk += 0.3;
+        } elseif ($humidity < 50) {
+            $risk += 0.15;
+        } elseif ($humidity > 85) {
+            // Very high humidity also uncomfortable
+            $risk += 0.1;
+        }
+        
+        // High wind increases risk (structure safety, outdoor event issues)
+        if ($windSpeed > 40) {
+            $risk += 0.3;
+        } elseif ($windSpeed > 25) {
+            $risk += 0.15;
+        }
+        
+        // Ensure risk is in valid range
+        return min($risk, 1.0);
     }
 
     /**

@@ -114,7 +114,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  String _calculateSafetyLevel(Map<String, dynamic> weather, String activityType) {
+  String _calculateSafetyLevel(
+    Map<String, dynamic> weather,
+    String activityType,
+  ) {
     final temp = weather['temperature'] ?? 25;
     final rain = weather['precipitation_probability'] ?? 0;
     final wind = weather['wind_speed'] ?? 0;
@@ -145,13 +148,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
   IconData _getWeatherIcon(Map<String, dynamic>? weather) {
     if (weather == null) return Icons.cloud;
 
-    final condition = (weather['condition'] ?? weather['weather_condition'] ?? '').toString().toLowerCase();
+    final condition =
+        (weather['condition'] ?? weather['weather_condition'] ?? '')
+            .toString()
+            .toLowerCase();
     final rain = weather['precipitation_probability'] ?? 0;
     final windSpeed = weather['wind_speed'] ?? 0;
 
     if (rain > 60) return Icons.umbrella;
     if (windSpeed > 30) return Icons.air;
-    if (condition.contains('clear') || condition.contains('sunny')) return Icons.wb_sunny;
+    if (condition.contains('clear') || condition.contains('sunny'))
+      return Icons.wb_sunny;
     if (condition.contains('rain')) return Icons.umbrella;
     if (condition.contains('cloud')) return Icons.cloud;
     if (condition.contains('storm')) return Icons.thunderstorm;
@@ -165,7 +172,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (weather == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No weather data for ${DateFormat('MMM dd').format(date)}'),
+          content: Text(
+            'No weather data for ${DateFormat('MMM dd').format(date)}',
+          ),
           backgroundColor: Colors.orange,
         ),
       );
@@ -176,7 +185,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final humidity = weather['humidity'] ?? 0;
     final precipitation = weather['precipitation_probability'] ?? 0;
     final windSpeed = weather['wind_speed'] ?? 0;
-    final condition = weather['condition'] ?? weather['weather_condition'] ?? 'Unknown';
+    final condition =
+        weather['condition'] ?? weather['weather_condition'] ?? 'Unknown';
 
     String aiAdvice = '';
     bool isLoadingAdvice = true;
@@ -189,23 +199,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
           builder: (context, setState) {
             // Auto-fetch AI advice when dialog opens
             if (isLoadingAdvice && aiAdvice.isEmpty) {
-              _geminiService.getEventPrecautionaryAdvice(
-                activityType: 'outdoor',
-                weather: weather,
-                location: _location,
-                eventTitle: 'Event on ${DateFormat('MMM dd').format(date)}',
-                eventDescription: 'Weather forecast analysis',
-              ).then((advice) {
-                setState(() {
-                  aiAdvice = advice;
-                  isLoadingAdvice = false;
-                });
-              }).catchError((e) {
-                setState(() {
-                  aiAdvice = '⚠️ Unable to generate advice';
-                  isLoadingAdvice = false;
-                });
-              });
+              _geminiService
+                  .getEventPrecautionaryAdvice(
+                    activityType: 'outdoor',
+                    weather: weather,
+                    location: _location,
+                    eventTitle: 'Event on ${DateFormat('MMM dd').format(date)}',
+                    eventDescription: 'Weather forecast analysis',
+                  )
+                  .then((advice) {
+                    setState(() {
+                      aiAdvice = advice;
+                      isLoadingAdvice = false;
+                    });
+                  })
+                  .catchError((e) {
+                    setState(() {
+                      aiAdvice = '⚠️ Unable to generate advice';
+                      isLoadingAdvice = false;
+                    });
+                  });
             }
 
             return AlertDialog(
@@ -217,10 +230,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Weather Forecast', style: TextStyle(fontSize: 18)),
+                        const Text(
+                          'Weather Forecast',
+                          style: TextStyle(fontSize: 18),
+                        ),
                         Text(
                           DateFormat('MMM dd, yyyy').format(date),
-                          style: const TextStyle(fontSize: 14, color: Colors.white70),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.white70,
+                          ),
                         ),
                       ],
                     ),
@@ -240,33 +259,68 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                       child: Row(
                         children: [
-                          Icon(_getWeatherIcon(weather), color: Colors.white70, size: 40),
+                          Icon(
+                            _getWeatherIcon(weather),
+                            color: Colors.white70,
+                            size: 40,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               condition.toString(),
-                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _buildWeatherRow(Icons.thermostat, 'Temperature', '${temp.toStringAsFixed(1)}°C'),
+                    _buildWeatherRow(
+                      Icons.thermostat,
+                      'Temperature',
+                      '${temp.toStringAsFixed(1)}°C',
+                    ),
                     const SizedBox(height: 12),
-                    _buildWeatherRow(Icons.water_drop, 'Humidity', '${humidity.toStringAsFixed(0)}%'),
+                    _buildWeatherRow(
+                      Icons.water_drop,
+                      'Humidity',
+                      '${humidity.toStringAsFixed(0)}%',
+                    ),
                     const SizedBox(height: 12),
-                    _buildWeatherRow(Icons.umbrella, 'Precipitation', '${precipitation.toStringAsFixed(0)}%'),
+                    _buildWeatherRow(
+                      Icons.umbrella,
+                      'Precipitation',
+                      '${precipitation.toStringAsFixed(0)}%',
+                    ),
                     const SizedBox(height: 12),
-                    _buildWeatherRow(Icons.air, 'Wind Speed', '${windSpeed.toStringAsFixed(1)} km/h'),
+                    _buildWeatherRow(
+                      Icons.air,
+                      'Wind Speed',
+                      '${windSpeed.toStringAsFixed(1)} km/h',
+                    ),
                     const SizedBox(height: 16),
                     const Divider(color: Colors.white24),
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Icon(Icons.psychology, color: Colors.purpleAccent, size: 20),
+                        const Icon(
+                          Icons.psychology,
+                          color: Colors.purpleAccent,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
-                        const Text('AI Safety Advice', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purpleAccent, fontSize: 16)),
+                        const Text(
+                          'AI Safety Advice',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.purpleAccent,
+                            fontSize: 16,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -274,7 +328,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       const Center(
                         child: Padding(
                           padding: EdgeInsets.all(16),
-                          child: CircularProgressIndicator(color: Colors.purpleAccent),
+                          child: CircularProgressIndicator(
+                            color: Colors.purpleAccent,
+                          ),
                         ),
                       )
                     else
@@ -283,11 +339,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         decoration: BoxDecoration(
                           color: Colors.purple.withOpacity(0.2),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.purple.withOpacity(0.5)),
+                          border: Border.all(
+                            color: Colors.purple.withOpacity(0.5),
+                          ),
                         ),
                         child: Text(
                           aiAdvice,
-                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                   ],
@@ -317,7 +378,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         Text(
           value,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
         ),
       ],
     );
@@ -360,7 +425,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF8FC998),
           foregroundColor: Colors.black,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           padding: const EdgeInsets.symmetric(vertical: 16),
         ),
       ),
@@ -368,7 +435,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         style: OutlinedButton.styleFrom(
           foregroundColor: Colors.white,
           side: BorderSide(color: Colors.white.withOpacity(0.5)),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           padding: const EdgeInsets.symmetric(vertical: 16),
         ),
       ),
@@ -421,9 +490,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     value: activityType,
-                    decoration: const InputDecoration(labelText: 'Activity Type'),
+                    decoration: const InputDecoration(
+                      labelText: 'Activity Type',
+                    ),
                     items: const [
-                      DropdownMenuItem(value: 'outdoor', child: Text('Outdoor')),
+                      DropdownMenuItem(
+                        value: 'outdoor',
+                        child: Text('Outdoor'),
+                      ),
                       DropdownMenuItem(value: 'indoor', child: Text('Indoor')),
                       DropdownMenuItem(value: 'sports', child: Text('Sports')),
                       DropdownMenuItem(value: 'social', child: Text('Social')),
@@ -458,14 +532,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         initialDate: DateTime.now(),
                         firstDate: DateTime.now(),
                         lastDate: DateTime.now().add(const Duration(days: 365)),
-                        builder: (context, child) => Theme(data: _getDialogTheme(context), child: child!),
+                        builder: (context, child) => Theme(
+                          data: _getDialogTheme(context),
+                          child: child!,
+                        ),
                       );
                       if (date != null) {
                         setDialogState(() {
                           selectedDate = date;
-                          final weather = _weatherData[DateTime(date.year, date.month, date.day)];
+                          final weather =
+                              _weatherData[DateTime(
+                                date.year,
+                                date.month,
+                                date.day,
+                              )];
                           if (weather != null) {
-                            safetyLevel = _calculateSafetyLevel(weather, activityType);
+                            safetyLevel = _calculateSafetyLevel(
+                              weather,
+                              activityType,
+                            );
                           }
                         });
                       }
@@ -476,7 +561,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ? DateFormat('MMM dd, yyyy').format(selectedDate!)
                           : 'Select Date',
                     ),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
                   ),
                   if (safetyLevel.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -493,8 +580,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             safetyLevel == 'Safe'
                                 ? Icons.check_circle
                                 : safetyLevel == 'Moderate'
-                                    ? Icons.warning
-                                    : Icons.cancel,
+                                ? Icons.warning
+                                : Icons.cancel,
                             color: _getSafetyColor(safetyLevel),
                           ),
                           const SizedBox(width: 8),
@@ -513,38 +600,64 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ],
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: selectedDate != null ? () async {
-                      final weather = _weatherData[DateTime(selectedDate!.year, selectedDate!.month, selectedDate!.day)];
-                      if (weather == null) {
-                        ScaffoldMessenger.of(dialogContext).showSnackBar(
-                          const SnackBar(content: Text('No weather data available'), backgroundColor: Colors.orange),
-                        );
-                        return;
-                      }
+                    onPressed: selectedDate != null
+                        ? () async {
+                            final weather =
+                                _weatherData[DateTime(
+                                  selectedDate!.year,
+                                  selectedDate!.month,
+                                  selectedDate!.day,
+                                )];
+                            if (weather == null) {
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                const SnackBar(
+                                  content: Text('No weather data available'),
+                                  backgroundColor: Colors.orange,
+                                ),
+                              );
+                              return;
+                            }
 
-                      setDialogState(() => isLoadingAdvice = true);
-                      try {
-                        final advice = await _geminiService.getEventPrecautionaryAdvice(
-                          activityType: activityType,
-                          weather: weather,
-                          location: locationController.text,
-                          eventTitle: titleController.text,
-                          eventDescription: descriptionController.text,
-                        );
-                        setDialogState(() {
-                          aiAdvice = advice;
-                          isLoadingAdvice = false;
-                        });
-                      } catch (e) {
-                        setDialogState(() => isLoadingAdvice = false);
-                        ScaffoldMessenger.of(dialogContext).showSnackBar(
-                          SnackBar(content: Text('Failed to get advice: $e'), backgroundColor: Colors.red),
-                        );
-                      }
-                    } : null,
-                    icon: isLoadingAdvice ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.psychology),
+                            setDialogState(() => isLoadingAdvice = true);
+                            try {
+                              final advice = await _geminiService
+                                  .getEventPrecautionaryAdvice(
+                                    activityType: activityType,
+                                    weather: weather,
+                                    location: locationController.text,
+                                    eventTitle: titleController.text,
+                                    eventDescription:
+                                        descriptionController.text,
+                                  );
+                              setDialogState(() {
+                                aiAdvice = advice;
+                                isLoadingAdvice = false;
+                              });
+                            } catch (e) {
+                              setDialogState(() => isLoadingAdvice = false);
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to get advice: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        : null,
+                    icon: isLoadingAdvice
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.psychology),
                     label: const Text('Get AI Safety Advice'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
                   ),
                   if (aiAdvice.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -552,7 +665,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       decoration: BoxDecoration(
                         color: Colors.purple.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.purple.withOpacity(0.5)),
+                        border: Border.all(
+                          color: Colors.purple.withOpacity(0.5),
+                        ),
                       ),
                       padding: const EdgeInsets.all(12),
                       child: Column(
@@ -560,13 +675,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.psychology, color: Colors.purpleAccent, size: 20),
+                              Icon(
+                                Icons.psychology,
+                                color: Colors.purpleAccent,
+                                size: 20,
+                              ),
                               SizedBox(width: 8),
-                              Text('AI Safety Advice', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purpleAccent)),
+                              Text(
+                                'AI Safety Advice',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.purpleAccent,
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
-                          Text(aiAdvice, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                          Text(
+                            aiAdvice,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -577,15 +708,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       setDialogState(() => showSuggestions = true);
                       try {
                         final startDate = DateTime.now();
-                        final endDate = DateTime.now().add(const Duration(days: 14));
-
-                        final suggestions = await _weatherService.getOptimizedDates(
-                          eventUuid: 'temp-${DateTime.now().millisecondsSinceEpoch}',
-                          startDate: startDate,
-                          endDate: endDate,
-                          startTime: '14:00',
-                          durationHours: 3,
+                        final endDate = DateTime.now().add(
+                          const Duration(days: 14),
                         );
+
+                        final suggestions = await _weatherService
+                            .getOptimizedDates(
+                              eventUuid:
+                                  'temp-${DateTime.now().millisecondsSinceEpoch}',
+                              startDate: startDate,
+                              endDate: endDate,
+                              startTime: '14:00',
+                              durationHours: 3,
+                              lat: _lat,
+                              lng: _lng,
+                            );
 
                         setDialogState(() {
                           _aiSuggestions = suggestions.take(3).toList();
@@ -596,7 +733,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     },
                     icon: const Icon(Icons.auto_awesome),
                     label: const Text('Get AI Date Suggestions'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
                   ),
                   if (showSuggestions && _aiSuggestions.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -611,7 +750,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.lightbulb, color: Colors.lightBlueAccent, size: 20),
+                              Icon(
+                                Icons.lightbulb,
+                                color: Colors.lightBlueAccent,
+                                size: 20,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'AI Recommendations',
@@ -625,33 +768,133 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           const SizedBox(height: 8),
                           ..._aiSuggestions.map((suggestion) {
                             final date = DateTime.parse(suggestion['date']);
-                            final score = suggestion['score'];
+                            final confidence = suggestion['confidence'] ?? 85;
+                            final suitability = suggestion['suitability'] ?? '8.5';
+                            final riskLevel = suggestion['risk_level'] ?? 'safe';
+                            
+                            // Determine color based on risk level
+                            Color cardColor;
+                            Color badgeColor;
+                            String badgeText;
+                            
+                            if (riskLevel == 'safe') {
+                              cardColor = Colors.green.withOpacity(0.2);
+                              badgeColor = Colors.greenAccent;
+                              badgeText = 'Recommended';
+                            } else if (riskLevel == 'caution') {
+                              cardColor = Colors.orange.withOpacity(0.2);
+                              badgeColor = Colors.orangeAccent;
+                              badgeText = 'Acceptable';
+                            } else {
+                              cardColor = Colors.red.withOpacity(0.2);
+                              badgeColor = Colors.redAccent;
+                              badgeText = 'Not Ideal';
+                            }
+                            
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 4),
                               child: InkWell(
                                 onTap: () {
                                   setDialogState(() {
                                     selectedDate = date;
-                                    final weather = _weatherData[DateTime(date.year, date.month, date.day)];
+                                    final weather =
+                                        _weatherData[DateTime(
+                                          date.year,
+                                          date.month,
+                                          date.day,
+                                        )];
                                     if (weather != null) {
-                                      safetyLevel = _calculateSafetyLevel(weather, activityType);
+                                      safetyLevel = _calculateSafetyLevel(
+                                        weather,
+                                        activityType,
+                                      );
                                     }
                                   });
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.2),
-                                    borderRadius: BorderRadius.circular(4),
+                                    color: cardColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: selectedDate == date
+                                          ? badgeColor
+                                          : Colors.white.withOpacity(0.2),
+                                      width: 2,
+                                    ),
                                   ),
-                                  child: Row(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        DateFormat('MMM dd').format(date),
-                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.calendar_today,
+                                            size: 14,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            DateFormat('MMM dd').format(date),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: badgeColor.withOpacity(0.3),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              badgeText,
+                                              style: TextStyle(
+                                                color: badgeColor,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const Spacer(),
-                                      Text('Score: ${score.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white)),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_outline,
+                                            size: 14,
+                                            color: Colors.white70,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Confidence: $confidence%',
+                                            style: TextStyle(
+                                              color: Colors.white.withOpacity(0.9),
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Icon(
+                                            Icons.star_outline,
+                                            size: 14,
+                                            color: Colors.white70,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Rating: $suitability/10',
+                                            style: TextStyle(
+                                              color: Colors.white.withOpacity(0.9),
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -671,7 +914,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             final time = await showTimePicker(
                               context: dialogContext,
                               initialTime: TimeOfDay.now(),
-                              builder: (context, child) => Theme(data: _getDialogTheme(context), child: child!),
+                              builder: (context, child) => Theme(
+                                data: _getDialogTheme(context),
+                                child: child!,
+                              ),
                             );
                             if (time != null) {
                               setDialogState(() => startTime = time);
@@ -679,7 +925,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           },
                           icon: const Icon(Icons.access_time),
                           label: Text(
-                            startTime != null ? startTime!.format(context) : 'Start Time',
+                            startTime != null
+                                ? startTime!.format(context)
+                                : 'Start Time',
                           ),
                         ),
                       ),
@@ -690,7 +938,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             final time = await showTimePicker(
                               context: dialogContext,
                               initialTime: TimeOfDay.now(),
-                              builder: (context, child) => Theme(data: _getDialogTheme(context), child: child!),
+                              builder: (context, child) => Theme(
+                                data: _getDialogTheme(context),
+                                child: child!,
+                              ),
                             );
                             if (time != null) {
                               setDialogState(() => endTime = time);
@@ -698,7 +949,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           },
                           icon: const Icon(Icons.access_time),
                           label: Text(
-                            endTime != null ? endTime!.format(context) : 'End Time',
+                            endTime != null
+                                ? endTime!.format(context)
+                                : 'End Time',
                           ),
                         ),
                       ),
@@ -708,7 +961,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   OutlinedButton.icon(
                     onPressed: () async {
                       try {
-                        final response = await _eventService.getAvailableUsers();
+                        final response = await _eventService
+                            .getAvailableUsers();
                         setDialogState(() {
                           availableUsers = response;
                         });
@@ -723,7 +977,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       } catch (e) {
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
                           SnackBar(
-                            content: Text('Failed to load users: ${e.toString()}'),
+                            content: Text(
+                              'Failed to load users: ${e.toString()}',
+                            ),
                             backgroundColor: Colors.red,
                           ),
                         );
@@ -731,7 +987,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     },
                     icon: const Icon(Icons.person_add),
                     label: const Text('Add Participants'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
                   ),
                   if (availableUsers.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -746,14 +1004,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         children: [
                           const Text(
                             'Select Participants:',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           ...availableUsers.map((user) {
-                            final isSelected = selectedUserIds.contains(user['id']);
+                            final isSelected = selectedUserIds.contains(
+                              user['id'],
+                            );
                             return CheckboxListTile(
-                              title: Text(user['name'] ?? 'User', style: const TextStyle(color: Colors.white)),
-                              subtitle: Text(user['email'] ?? '', style: TextStyle(color: Colors.white.withOpacity(0.7))),
+                              title: Text(
+                                user['name'] ?? 'User',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              subtitle: Text(
+                                user['email'] ?? '',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.7),
+                                ),
+                              ),
                               value: isSelected,
                               activeColor: const Color(0xFF8FC998),
                               checkColor: Colors.black,
@@ -807,25 +1078,34 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     );
 
                     print('✅ Event created: ${eventData['uuid']}');
-                    print('📋 Adding ${selectedUserIds.length} participants...');
+                    print(
+                      '📋 Adding ${selectedUserIds.length} participants...',
+                    );
 
                     if (selectedUserIds.isNotEmpty) {
                       int successCount = 0;
                       int failCount = 0;
-                      
+
                       for (final userId in selectedUserIds) {
                         try {
-                          await _eventService.addParticipant(eventData['uuid'], userId);
+                          await _eventService.addParticipant(
+                            eventData['uuid'],
+                            userId,
+                          );
                           successCount++;
-                          print('✅ Added participant $userId ($successCount/${selectedUserIds.length})');
+                          print(
+                            '✅ Added participant $userId ($successCount/${selectedUserIds.length})',
+                          );
                         } catch (e) {
                           failCount++;
                           print('❌ Failed to add participant $userId: $e');
                           // Continue with other participants
                         }
                       }
-                      
-                      print('📊 Participants: $successCount added, $failCount failed');
+
+                      print(
+                        '📊 Participants: $successCount added, $failCount failed',
+                      );
                     }
 
                     Navigator.pop(dialogContext);
@@ -841,7 +1121,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   } catch (e) {
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
                       SnackBar(
-                        content: Text('Failed: ${e.toString().replaceAll('Exception: ', '')}'),
+                        content: Text(
+                          'Failed: ${e.toString().replaceAll('Exception: ', '')}',
+                        ),
                         backgroundColor: Colors.red,
                         duration: const Duration(seconds: 5),
                       ),
@@ -859,8 +1141,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _showEditEventDialog(Map<String, dynamic> event) {
     final titleController = TextEditingController(text: event['title']);
-    final descriptionController = TextEditingController(text: event['description']);
-    final locationController = TextEditingController(text: event['location']?['name']);
+    final descriptionController = TextEditingController(
+      text: event['description'],
+    );
+    final locationController = TextEditingController(
+      text: event['location']?['name'],
+    );
     List<Map<String, dynamic>> participants = [];
     List<Map<String, dynamic>> availableUsers = [];
     bool isLoadingParticipants = false;
@@ -896,31 +1182,44 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'Manage Participants',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () async {
                       setDialogState(() => isLoadingParticipants = true);
                       try {
-                        final eventData = await _eventService.getEvent(event['uuid']);
+                        final eventData = await _eventService.getEvent(
+                          event['uuid'],
+                        );
                         final users = await _eventService.getAvailableUsers();
 
                         setDialogState(() {
-                          participants = List<Map<String, dynamic>>.from(eventData['participants'] ?? []);
+                          participants = List<Map<String, dynamic>>.from(
+                            eventData['participants'] ?? [],
+                          );
                           availableUsers = users;
                           isLoadingParticipants = false;
                         });
                       } catch (e) {
                         setDialogState(() => isLoadingParticipants = false);
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
-                          SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+                          SnackBar(
+                            content: Text('Error: ${e.toString()}'),
+                            backgroundColor: Colors.red,
+                          ),
                         );
                       }
                     },
                     icon: const Icon(Icons.people),
                     label: const Text('Load Participants'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 45)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 45),
+                    ),
                   ),
                   if (isLoadingParticipants)
                     const Padding(
@@ -938,30 +1237,62 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Current Participants:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                          const Text(
+                            'Current Participants:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           ...participants.map((participant) {
                             return ListTile(
                               dense: true,
-                              title: Text(participant['name'] ?? 'User', style: const TextStyle(color: Colors.white)),
-                              subtitle: Text(participant['email'] ?? '', style: TextStyle(color: Colors.white.withOpacity(0.7))),
+                              title: Text(
+                                participant['name'] ?? 'User',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              subtitle: Text(
+                                participant['email'] ?? '',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.7),
+                                ),
+                              ),
                               trailing: IconButton(
-                                icon: const Icon(Icons.remove_circle, color: Colors.redAccent),
+                                icon: const Icon(
+                                  Icons.remove_circle,
+                                  color: Colors.redAccent,
+                                ),
                                 onPressed: () async {
                                   try {
                                     final participantId = participant['id'];
                                     if (participantId != null) {
-                                      await _eventService.removeParticipant(event['uuid'], participantId);
+                                      await _eventService.removeParticipant(
+                                        event['uuid'],
+                                        participantId,
+                                      );
                                       setDialogState(() {
-                                        participants.removeWhere((p) => p['id'] == participantId);
+                                        participants.removeWhere(
+                                          (p) => p['id'] == participantId,
+                                        );
                                       });
-                                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                        const SnackBar(content: Text('Participant removed'), backgroundColor: Colors.green),
+                                      ScaffoldMessenger.of(
+                                        dialogContext,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Participant removed'),
+                                          backgroundColor: Colors.green,
+                                        ),
                                       );
                                     }
                                   } catch (e) {
-                                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                      SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+                                    ScaffoldMessenger.of(
+                                      dialogContext,
+                                    ).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Error: ${e.toString()}'),
+                                        backgroundColor: Colors.red,
+                                      ),
                                     );
                                   }
                                 },
@@ -983,31 +1314,72 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Add New Participants:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                          const Text(
+                            'Add New Participants:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           ...availableUsers.map((user) {
-                            final isAlreadyParticipant = participants.any((p) => p['email'] == user['email']);
+                            final isAlreadyParticipant = participants.any(
+                              (p) => p['email'] == user['email'],
+                            );
                             return ListTile(
                               dense: true,
-                              title: Text(user['name'] ?? 'User', style: const TextStyle(color: Colors.white)),
-                              subtitle: Text(user['email'] ?? '', style: TextStyle(color: Colors.white.withOpacity(0.7))),
+                              title: Text(
+                                user['name'] ?? 'User',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              subtitle: Text(
+                                user['email'] ?? '',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.7),
+                                ),
+                              ),
                               trailing: isAlreadyParticipant
                                   ? const Icon(Icons.check, color: Colors.green)
                                   : IconButton(
-                                      icon: const Icon(Icons.add_circle, color: Colors.green),
+                                      icon: const Icon(
+                                        Icons.add_circle,
+                                        color: Colors.green,
+                                      ),
                                       onPressed: () async {
                                         try {
-                                          await _eventService.addParticipant(event['uuid'], user['id']);
-                                          final eventData = await _eventService.getEvent(event['uuid']);
+                                          await _eventService.addParticipant(
+                                            event['uuid'],
+                                            user['id'],
+                                          );
+                                          final eventData = await _eventService
+                                              .getEvent(event['uuid']);
                                           setDialogState(() {
-                                            participants = List<Map<String, dynamic>>.from(eventData['participants'] ?? []);
+                                            participants =
+                                                List<Map<String, dynamic>>.from(
+                                                  eventData['participants'] ??
+                                                      [],
+                                                );
                                           });
-                                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                            const SnackBar(content: Text('Participant added'), backgroundColor: Colors.green),
+                                          ScaffoldMessenger.of(
+                                            dialogContext,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Participant added',
+                                              ),
+                                              backgroundColor: Colors.green,
+                                            ),
                                           );
                                         } catch (e) {
-                                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                            SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+                                          ScaffoldMessenger.of(
+                                            dialogContext,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Error: ${e.toString()}',
+                                              ),
+                                              backgroundColor: Colors.red,
+                                            ),
                                           );
                                         }
                                       },
@@ -1082,7 +1454,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }).toList();
   }
 
-  Widget _buildCalendarCell(DateTime day, Map<String, dynamic>? weather, bool isSelected, bool isToday) {
+  Widget _buildCalendarCell(
+    DateTime day,
+    Map<String, dynamic>? weather,
+    bool isSelected,
+    bool isToday,
+  ) {
     final hasEvents = _getEventsForDay(day).isNotEmpty;
     final weatherIcon = weather != null ? _getWeatherIcon(weather) : null;
 
@@ -1092,8 +1469,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         color: isSelected
             ? const Color(0xFF4A90A4)
             : isToday
-                ? const Color(0xFF4A90A4).withOpacity(0.5)
-                : null,
+            ? const Color(0xFF4A90A4).withOpacity(0.5)
+            : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Stack(
@@ -1145,17 +1522,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF2B5876),
-            Color(0xFF4E7A8C),
-            Color(0xFF8FC998),
-          ],
+          colors: [Color(0xFF2B5876), Color(0xFF4E7A8C), Color(0xFF8FC998)],
         ),
       ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-          title: const Text('Events Calendar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          title: const Text(
+            'Events Calendar',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
           backgroundColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
@@ -1197,15 +1573,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     const SizedBox(width: 8),
                     Text(
                       'Events on ${DateFormat.yMMMd().format(_selectedDate)}',
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
-              Expanded(
-                child: _buildEventList(),
-              ),
+              Expanded(child: _buildEventList()),
             ],
           ),
         ),
@@ -1269,9 +1647,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
               rowHeight: 48,
               calendarStyle: CalendarStyle(
                 cellMargin: const EdgeInsets.all(4),
-                defaultTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
-                weekendTextStyle: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 14),
-                outsideTextStyle: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 13),
+                defaultTextStyle: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                ),
+                weekendTextStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.8),
+                  fontSize: 14,
+                ),
+                outsideTextStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.3),
+                  fontSize: 13,
+                ),
                 todayDecoration: BoxDecoration(
                   color: const Color(0xFF4A90A4).withOpacity(0.5),
                   shape: BoxShape.circle,
@@ -1289,14 +1676,34 @@ class _CalendarScreenState extends State<CalendarScreen> {
               headerStyle: const HeaderStyle(
                 formatButtonVisible: false,
                 titleCentered: true,
-                titleTextStyle: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                leftChevronIcon: Icon(Icons.chevron_left, color: Colors.white, size: 20),
-                rightChevronIcon: Icon(Icons.chevron_right, color: Colors.white, size: 20),
+                titleTextStyle: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+                leftChevronIcon: Icon(
+                  Icons.chevron_left,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                rightChevronIcon: Icon(
+                  Icons.chevron_right,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 headerPadding: EdgeInsets.symmetric(vertical: 8),
               ),
               daysOfWeekStyle: DaysOfWeekStyle(
-                weekdayStyle: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12, fontWeight: FontWeight.w600),
-                weekendStyle: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12, fontWeight: FontWeight.w600),
+                weekdayStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.9),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                weekendStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.7),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -1309,7 +1716,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final eventsForDay = _getEventsForDay(_selectedDate);
 
     if (_isLoadingEvents) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
     }
 
     if (eventsForDay.isEmpty) {
@@ -1317,11 +1726,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.event_busy_outlined, color: Colors.white.withOpacity(0.7), size: 60),
+            Icon(
+              Icons.event_busy_outlined,
+              color: Colors.white.withOpacity(0.7),
+              size: 60,
+            ),
             const SizedBox(height: 16),
             Text(
               'No Events on this Day',
-              style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 18),
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.8),
+                fontSize: 18,
+              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
@@ -1379,7 +1795,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
-                      activityType == 'outdoor' ? Icons.park : Icons.sports_basketball,
+                      activityType == 'outdoor'
+                          ? Icons.park
+                          : Icons.sports_basketball,
                       color: Colors.white,
                       size: 20,
                     ),
@@ -1401,7 +1819,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: _getStatusColor(status),
                                 borderRadius: BorderRadius.circular(10),
@@ -1418,7 +1839,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             const SizedBox(width: 6),
                             if (isCreator)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.purple,
                                   borderRadius: BorderRadius.circular(10),
@@ -1443,7 +1867,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 const SizedBox(height: 10),
                 Text(
                   description,
-                  style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13),
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 13,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1456,7 +1883,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Expanded(
                     child: Text(
                       locationName,
-                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
                     ),
                   ),
                   Icon(Icons.people, size: 14, color: Colors.white70),

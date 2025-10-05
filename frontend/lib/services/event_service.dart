@@ -32,11 +32,7 @@ class EventService {
       'title': title,
       'description': description,
       'activity_type': activityType,
-      'location': {
-        'lat': lat,
-        'lng': lng,
-        'name': locationName,
-      },
+      'location': {'lat': lat, 'lng': lng, 'name': locationName},
     };
 
     if (finalDate != null) {
@@ -44,11 +40,13 @@ class EventService {
     }
 
     if (startTime != null) {
-      eventData['final_start_time'] = '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
+      eventData['final_start_time'] =
+          '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
     }
 
     if (endTime != null) {
-      eventData['final_end_time'] = '${endTime.hour.toString().padLeft(2, '0')}:${endTime.minute.toString().padLeft(2, '0')}';
+      eventData['final_end_time'] =
+          '${endTime.hour.toString().padLeft(2, '0')}:${endTime.minute.toString().padLeft(2, '0')}';
     }
 
     final response = await _apiService.post('events', eventData);
@@ -86,7 +84,7 @@ class EventService {
     try {
       print('🔵 Adding participant: eventUuid=$eventUuid, userId=$userId');
       print('🔵 API URL: ${ApiService.baseUrl}/events/$eventUuid/participants');
-      
+
       final response = await _apiService.post(
         'events/$eventUuid/participants',
         {'user_id': userId},
@@ -97,7 +95,7 @@ class EventService {
       if (response.statusCode != 201) {
         throw Exception('Failed to add participant: ${response.body}');
       }
-      
+
       print('✅ Participant added successfully');
     } catch (e) {
       print('❌ Error adding participant: $e');
@@ -106,7 +104,9 @@ class EventService {
   }
 
   Future<void> removeParticipant(String eventUuid, int userId) async {
-    final response = await _apiService.delete('events/$eventUuid/participants/$userId');
+    final response = await _apiService.delete(
+      'events/$eventUuid/participants/$userId',
+    );
 
     if (response.statusCode != 200) {
       throw Exception('Failed to remove participant');
@@ -143,11 +143,7 @@ class EventService {
     if (activityType != null) eventData['activity_type'] = activityType;
 
     if (lat != null && lng != null && locationName != null) {
-      eventData['location'] = {
-        'lat': lat,
-        'lng': lng,
-        'name': locationName,
-      };
+      eventData['location'] = {'lat': lat, 'lng': lng, 'name': locationName};
     }
 
     if (finalDate != null) {
@@ -155,11 +151,13 @@ class EventService {
     }
 
     if (startTime != null) {
-      eventData['final_start_time'] = '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
+      eventData['final_start_time'] =
+          '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
     }
 
     if (endTime != null) {
-      eventData['final_end_time'] = '${endTime.hour.toString().padLeft(2, '0')}:${endTime.minute.toString().padLeft(2, '0')}';
+      eventData['final_end_time'] =
+          '${endTime.hour.toString().padLeft(2, '0')}:${endTime.minute.toString().padLeft(2, '0')}';
     }
 
     final response = await _apiService.put('events/$eventUuid', eventData);
