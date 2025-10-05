@@ -93,8 +93,8 @@
 #### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/LemuelAbellana/NASASpaceAppsChallenge.git
-cd NASASpaceAppsChallenge
+git clone https://github.com/yyerf/cloud-chaser.git
+cd cloud-chaser
 ```
 
 #### 2. Backend Setup (Laravel)
