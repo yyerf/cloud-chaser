@@ -423,45 +423,71 @@ class _HomeScreenState extends State<HomeScreen> {
     final email = widget.user['email'] ?? 'No email';
 
     return Container(
-      color: Colors.grey[100],
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const SizedBox(height: 40),
-          CircleAvatar(
-            radius: 50,
-            backgroundColor: Colors.blue.shade700,
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : 'U',
-              style: const TextStyle(fontSize: 40, color: Colors.white),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF2B5876),
+            Color(0xFF4E7A8C),
+            Color(0xFF8FC998),
+          ],
+        ),
+      ),
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const SizedBox(height: 40),
+            CircleAvatar(
+              radius: 50,
+              backgroundColor: Colors.white.withOpacity(0.2),
+              child: Text(
+                name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                style: const TextStyle(fontSize: 40, color: Colors.white),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Center(child: Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
-          const SizedBox(height: 4),
-          Center(child: Text(email, style: const TextStyle(color: Colors.grey, fontSize: 16))),
-          const SizedBox(height: 32),
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: ListTile(
-              leading: const Icon(Icons.settings_outlined, color: Colors.blue),
-              title: const Text('Settings'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            const SizedBox(height: 16),
+            Center(child: Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white))),
+            const SizedBox(height: 4),
+            Center(child: Text(email, style: const TextStyle(color: Colors.white70, fontSize: 16))),
+            const SizedBox(height: 32),
+            _buildProfileCard(
+              leading: const Icon(Icons.settings_outlined, color: Colors.white),
+              title: const Text('Settings', style: TextStyle(color: Colors.white)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white70),
               onTap: () {},
             ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: ListTile(
-              leading: const Icon(Icons.logout, color: Colors.red),
-              title: const Text('Logout', style: TextStyle(color: Colors.red)),
+            const SizedBox(height: 8),
+            _buildProfileCard(
+              leading: const Icon(Icons.logout, color: Colors.redAccent),
+              title: const Text('Logout', style: TextStyle(color: Colors.redAccent)),
               onTap: _handleLogout,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileCard({required Widget leading, required Widget title, Widget? trailing, VoidCallback? onTap}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withOpacity(0.2)),
           ),
-        ],
+          child: ListTile(
+            leading: leading,
+            title: title,
+            trailing: trailing,
+            onTap: onTap,
+          ),
+        ),
       ),
     );
   }
